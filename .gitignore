@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Claude Code (personal files)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Local personal data (bank statements, exports). Tests use made-up fixtures only.
+/data/
