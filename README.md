@@ -36,3 +36,7 @@ uv run just format    # fix lint and formatting issues
 - `docs/roadmap.md`: phases and where we are
 - `docs/decisions.md`: decisions and why they were made
 - `CLAUDE.md`: working agreement for Claude Code reviews
+
+## License
+
+Copyright © 2026 Hamid Reza Esmaeili. All rights reserved. No license is granted.
