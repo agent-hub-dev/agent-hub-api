@@ -28,19 +28,19 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi" },
-    { name = "pydantic-settings" },
-    { name = "uvicorn", extras = ["standard"] },
+    { name = "fastapi", specifier = ">=0.168.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx2" },
-    { name = "import-linter" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "rust-just" },
+    { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "import-linter", specifier = ">=2.17" },
+    { name = "pyright", specifier = ">=1.1.414" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.7" },
+    { name = "rust-just", specifier = ">=1.59.0" },
 ]
 
 [[package]]
