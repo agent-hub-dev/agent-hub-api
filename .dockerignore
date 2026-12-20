@@ -1,15 +1,12 @@
-.git
-.github
-.venv
+# Ignore everything by default...
+*
+
+# ...then let in only what the image build needs
+!pyproject.toml
+!uv.lock
+!README.md
+!.python-version
+!src/
+
+# and never caches, even inside src
 **/__pycache__
-.pytest_cache
-.ruff_cache
-.import_linter_cache
-.env
-.env.*
-tests
-docs
-CLAUDE.md
-justfile
-Dockerfile
-.dockerignore

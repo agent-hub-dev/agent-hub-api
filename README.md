@@ -9,6 +9,7 @@ The web client lives in [agent-hub-web](https://github.com/agent-hub-dev/agent-h
 ### Prerequisites
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.14 for you)
 - Git
+- [Docker](https://docs.docker.com/get-docker/) (only for running the API in a container)
 
 ### Setup
 ```bash
@@ -25,6 +26,12 @@ uv run just dev
 ```
 - Health check: http://localhost:8000/health
 - API docs: http://localhost:8000/docs
+
+Or in a container, as on Cloud Run:
+```bash
+uv run just docker-run
+```
+The container serves on port 8080: http://localhost:8080/health
 
 ### Check your changes
 ```bash
