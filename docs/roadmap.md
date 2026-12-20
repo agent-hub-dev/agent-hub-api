@@ -24,7 +24,7 @@ Then: the `money` and `apply` agents on the same core.
 | 0.2 Project scaffold | `chore/scaffold` | [x] |
 | 0.3 Tooling and task runner | `chore/tooling` | [x] |
 | 0.4 Settings | `feat/settings` | [x] |
-| 0.5 Health endpoint | `feat/health-endpoint` | [ ] |
+| 0.5 Health endpoint | `feat/health-endpoint` | [x] |
 | 0.6 Continuous integration | `chore/ci` | [ ] |
 | 0.7 Getting started docs | `docs/getting-started` | [ ] |
 

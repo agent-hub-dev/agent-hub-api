@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+type AppEnv = Literal["local", "dev", "prod"]
+
 
 class Settings(BaseSettings):
     """Typed, validated application settings.
@@ -27,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "agent-hub"
-    app_env: Literal["local", "dev", "prod"] = "local"
+    app_env: AppEnv = "local"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 

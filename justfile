@@ -24,3 +24,7 @@ test:
 
 # Everything CI will run
 check: lint typecheck arch test
+
+# Run the API locally with auto-reload
+dev:
+    uv run uvicorn agent_hub.main:create_app --factory --reload --reload-dir src
