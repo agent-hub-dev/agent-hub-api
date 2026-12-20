@@ -36,3 +36,11 @@ Considered: letting `core` import `llm`; rejected because it ties the core to on
 
 ## 2026-12-20: Private and unlicensed
 Repos are private and have no open-source license, because the product may be sold. Revisit if a part is ever open-sourced.
+
+## 2026-12-20: 7-day dependency cooldown
+uv ignores package versions published in the last 7 days (`exclude-newer = "7 days"` in `[tool.uv]`), because most malicious uploads are found and removed within days. Lower bounds in `pyproject.toml` are set to versions older than the cooldown, so they still state what the code needs. The cost is that fixes, including security fixes, arrive up to 7 days late; an urgent fix can be let through for one package with `exclude-newer-package`.
+Considered: no cooldown; rejected because agents install and run code, which makes supply-chain attacks a bigger risk.
+
+## 2026-12-20: GitHub Actions pinned by commit SHA
+Workflows use actions pinned to a full commit SHA, with the version as a comment, because a tag can be moved to different code (as in the 2025 tj-actions/changed-files attack). Dependabot opens PRs for new versions, with a 7-day cooldown.
+Considered: version tags like `@v6`; rejected because they can change without any change in this repo.
