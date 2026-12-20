@@ -28,3 +28,11 @@ check: lint typecheck arch test
 # Run the API locally with auto-reload
 dev:
     uv run uvicorn agent_hub.main:create_app --factory --reload --reload-dir src
+
+# Build the API container image
+docker-build:
+    docker build -t agent-hub-api:local .
+
+# Build and run the API container on http://localhost:8080
+docker-run: docker-build
+    docker run --rm -p 8080:8080 -e AGENT_HUB_APP_ENV=local agent-hub-api:local
