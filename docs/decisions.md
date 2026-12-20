@@ -34,7 +34,7 @@ Any agent action that reaches other people, moves money, or can't be undone (sen
 `core` imports none of the other modules. When core needs something from outside (for example embeddings for memory), it declares a `typing.Protocol`; `llm` or `tools` implement it, and `create_app()` in `main.py` wires them together. Will be enforced in CI with import-linter (added in step 0.3).
 Considered: letting `core` import `llm`; rejected because it ties the core to one model provider and creates import cycles.
 
-## 2026-12-20: Private and unlicensed (superseded)
+## 2026-12-20: Private and unlicensed (superseded by "Public, all rights reserved")
 Repos are private and have no open-source license, because the product may be sold. Revisit if a part is ever open-sourced.
 
 ## 2026-12-20: 7-day dependency cooldown
