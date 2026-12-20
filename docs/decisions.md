@@ -31,7 +31,7 @@ Cloud Run for services, Vertex AI (Gemini) for models, Cloud SQL Postgres with p
 Any agent action that reaches other people, moves money, or can't be undone (sending messages, payments, deleting data, submitting forms, changing calendar events) requires my explicit approval.
 
 ## 2026-12-20: Core defines interfaces, outer modules implement them
-`core` imports none of the other modules. When core needs something from outside (for example embeddings for memory), it declares a `typing.Protocol`; `llm` or `tools` implement it, and `create_app()` in `main.py` wires them together. Will be enforced in CI with import-linter (added in step 0.3).
+`core` imports none of the other modules. When core needs something from outside (for example embeddings for memory), it declares a `typing.Protocol`; `llm` or `tools` implement it, and `create_app()` in `main.py` wires them together. Enforced in CI with import-linter.
 Considered: letting `core` import `llm`; rejected because it ties the core to one model provider and creates import cycles.
 
 ## 2026-12-20: Private and unlicensed (superseded by "Public, all rights reserved")
@@ -46,5 +46,5 @@ Workflows use actions pinned to a full commit SHA, with the version as a comment
 Considered: version tags like `@v6`; rejected because they can change without any change in this repo.
 
 ## 2026-12-20: Public, all rights reserved
-The repos are public so the work can be shown as a portfolio: the code, the pull requests and these decisions. There is no open-source license, so all rights are reserved: the code can be read, but not reused or sold. Commercial parts can later live in a separate private repo. Supersedes "Private and unlicensed".
+The repos are public so the work can be shown as a portfolio: the code, the pull requests and these decisions. There is no open-source license, so all rights are reserved: the code can be read and forked on GitHub, but not reused, redistributed or sold elsewhere. Commercial parts can later live in a separate private repo. Supersedes "Private and unlicensed".
 Considered: staying private; rejected because the way the project is built is the main thing worth showing, and a private repo shows nothing.

@@ -14,7 +14,7 @@
 <!-- What comes after this, if anything -->
 
 ## Checklist
-- [ ] `just check` passes (lint, types, tests)
+- [ ] `uv run just check` passes (lint, types, tests)
 - [ ] New behaviour has a test
 - [ ] Docs updated if a decision or command changed
 - [ ] Reviewed by Claude Code, findings fixed
