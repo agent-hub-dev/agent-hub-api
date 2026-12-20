@@ -1,5 +1,6 @@
 """Tests for application settings."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -13,8 +14,9 @@ from agent_hub.core.config import get_settings
 def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     """Give every test a clean environment and a fresh settings cache."""
     monkeypatch.chdir(tmp_path)
-    for name in ("AGENT_HUB_APP_NAME", "AGENT_HUB_APP_ENV", "AGENT_HUB_LOG_LEVEL"):
-        monkeypatch.delenv(name, raising=False)
+    for name in list(os.environ):
+        if name.startswith("AGENT_HUB_"):
+            monkeypatch.delenv(name)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
