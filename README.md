@@ -6,4 +6,33 @@ The web client lives in [agent-hub-web](https://github.com/agent-hub-dev/agent-h
 
 ## Getting started
 
-_Coming soon._
+### Prerequisites
+- [uv](https://docs.astral.sh/uv/) (installs Python 3.14 for you)
+- Git
+
+### Setup
+```bash
+git clone git@github.com:agent-hub-dev/agent-hub-api.git
+cd agent-hub-api
+uv sync
+cp .env.example .env
+```
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`.
+
+### Run the API
+```bash
+uv run just dev
+```
+- Health check: http://localhost:8000/health
+- API docs: http://localhost:8000/docs
+
+### Check your changes
+```bash
+uv run just check     # lint, format, types, architecture rules, tests
+uv run just format    # fix lint and formatting issues
+```
+
+### Project docs
+- `docs/roadmap.md`: phases and where we are
+- `docs/decisions.md`: decisions and why they were made
+- `CLAUDE.md`: working agreement for Claude Code reviews

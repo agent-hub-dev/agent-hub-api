@@ -26,7 +26,7 @@ Then: the `money` and `apply` agents on the same core.
 | 0.4 Settings | `feat/settings` | [x] |
 | 0.5 Health endpoint | `feat/health-endpoint` | [x] |
 | 0.6 Continuous integration | `chore/ci` | [x] |
-| 0.7 Getting started docs | `docs/getting-started` | [ ] |
+| 0.7 Getting started docs | `docs/getting-started` | [x] |
 
 Tick a step in the same PR that completes it.
 

@@ -63,4 +63,4 @@ Planned agents:
 
 - Type hints everywhere; Google-style docstrings for public functions and classes.
 - Every endpoint and agent behaviour gets a test.
-- Commands: `just dev` runs the API, `just check` runs lint, type checks and tests.
+- Commands: `uv run just dev` runs the API, `uv run just check` runs lint, format check, type checks, architecture rules and tests, `uv run just format` fixes lint and formatting.
