@@ -1,6 +1,6 @@
 # Roadmap
 
-Each phase ends with something working and teaches one AI Engineering skill. The detailed step-by-step guide: [agent-hub — Technical Design & Build Guide](https://claude.ai/artifact/PSGAYBLJ1nNCSTLqCyAJUQ)
+Each phase ends with something working and teaches one AI Engineering skill. Each phase has a detailed step-by-step guide (kept privately).
 
 ## Phases
 

@@ -34,7 +34,7 @@ Any agent action that reaches other people, moves money, or can't be undone (sen
 `core` imports none of the other modules. When core needs something from outside (for example embeddings for memory), it declares a `typing.Protocol`; `llm` or `tools` implement it, and `create_app()` in `main.py` wires them together. Will be enforced in CI with import-linter (added in step 0.3).
 Considered: letting `core` import `llm`; rejected because it ties the core to one model provider and creates import cycles.
 
-## 2026-12-20: Private and unlicensed
+## 2026-12-20: Private and unlicensed (superseded)
 Repos are private and have no open-source license, because the product may be sold. Revisit if a part is ever open-sourced.
 
 ## 2026-12-20: 7-day dependency cooldown
@@ -44,3 +44,7 @@ Considered: no cooldown; rejected because agents install and run code, which mak
 ## 2026-12-20: GitHub Actions pinned by commit SHA
 Workflows use actions pinned to a full commit SHA, with the version as a comment, because a tag can be moved to different code (as in the 2025 tj-actions/changed-files attack). Dependabot opens PRs for new versions, with a 7-day cooldown.
 Considered: version tags like `@v6`; rejected because they can change without any change in this repo.
+
+## 2026-12-20: Public, all rights reserved
+The repos are public so the work can be shown as a portfolio: the code, the pull requests and these decisions. There is no open-source license, so all rights are reserved: the code can be read, but not reused or sold. Commercial parts can later live in a separate private repo. Supersedes "Private and unlicensed".
+Considered: staying private; rejected because the way the project is built is the main thing worth showing, and a private repo shows nothing.
