@@ -48,3 +48,7 @@ Considered: version tags like `@v6`; rejected because they can change without an
 ## 2026-12-20: Public, all rights reserved
 The repos are public so the work can be shown as a portfolio: the code, the pull requests and these decisions. There is no open-source license, so all rights are reserved: the code can be read and forked on GitHub, but not reused, redistributed or sold elsewhere. Commercial parts can later live in a separate private repo. Supersedes "Private and unlicensed".
 Considered: staying private; rejected because the way the project is built is the main thing worth showing, and a private repo shows nothing.
+
+## 2026-12-21: Container image
+Multi-stage build with uv: the runtime image holds only Python and the installed virtualenv, with no uv, no source and no dev tools, and runs as a non-root user. Base images are pinned by digest and updated by Dependabot, the same approach as for GitHub Actions. The port comes from `PORT`, which Cloud Run sets.
+Considered: a single-stage image; rejected because it ships build tools and source code, so it is larger and has more to attack.

@@ -31,3 +31,13 @@ Then: the `money` and `apply` agents on the same core.
 Tick a step in the same PR that completes it.
 
 **Deferred:** add an import-linter `independence` contract for `agent_hub.agents.*` in the same PR as the first agent (Phase 3).
+
+## Phase 1: Deploy to Cloud Run
+
+| Step | Branch | Done |
+|---|---|---|
+| 1.1 Dockerfile | `feat/dockerfile` | [x] |
+| 1.2 Google Cloud setup | (account setup) | [ ] |
+| 1.3 First manual deploy | `docs/deploy` | [ ] |
+| 1.4 Infrastructure as code | `chore/terraform` | [ ] |
+| 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
