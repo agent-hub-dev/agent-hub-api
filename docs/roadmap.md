@@ -37,8 +37,8 @@ Tick a step in the same PR that completes it.
 | Step | Branch | Done |
 |---|---|---|
 | 1.1 Dockerfile | `feat/dockerfile` | [x] |
-| 1.2 Google Cloud setup | (account setup) | [ ] |
-| 1.3 First manual deploy | `docs/deploy` | [ ] |
+| 1.2 Google Cloud setup | (account setup) | [x] |
+| 1.3 First manual deploy | `docs/deploy` | [x] |
 | 1.4 Infrastructure as code | `chore/terraform` | [ ] |
 | 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
 
