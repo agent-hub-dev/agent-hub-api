@@ -37,11 +37,11 @@ Tick a step in the same PR that completes it.
 | Step | Branch | Done |
 |---|---|---|
 | 1.1 Dockerfile | `feat/dockerfile` | [x] |
-| 1.2 Google Cloud setup | (account setup) | [ ] |
-| 1.3 First manual deploy | `docs/deploy` | [ ] |
+| 1.2 Google Cloud setup | (account setup) | [x] |
+| 1.3 First manual deploy | `docs/deploy` | [x] |
 | 1.4 Infrastructure as code | `chore/terraform` | [ ] |
 | 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
 
 **To do in Phase 1:**
 - `app_env` defaults to `local`; make the safe default `prod` (or no default) so a missing variable never turns on local behaviour in production.
-- Uvicorn behind Cloud Run's proxy: set `--forwarded-allow-ips` in step 1.3 so the app sees `https`.
+- Uvicorn behind Cloud Run's proxy: set `--forwarded-allow-ips` so the app sees `https` (own PR, before 1.4).
