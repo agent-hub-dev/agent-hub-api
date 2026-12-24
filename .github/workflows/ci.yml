@@ -33,7 +33,7 @@ jobs:
       - run: docker build -t agent-hub-api:ci .
       - name: Start the container and check /health
         run: |
-          docker run -d --name api -p 8080:8080 agent-hub-api:ci
+          docker run -d --name api -p 8080:8080 -e AGENT_HUB_APP_ENV=dev agent-hub-api:ci
           for i in $(seq 1 20); do
             curl -fsS http://localhost:8080/health && exit 0
             sleep 1

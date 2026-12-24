@@ -8,11 +8,17 @@ from pydantic import ValidationError
 from agent_hub.core.config import get_settings
 
 
-def test_defaults_are_used_when_nothing_is_set() -> None:
+def test_app_env_is_required() -> None:
+    with pytest.raises(ValidationError, match="app_env"):
+        get_settings()
+
+
+def test_defaults_are_used_for_optional_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
     settings = get_settings()
 
     assert settings.app_name == "agent-hub"
-    assert settings.app_env == "local"
     assert settings.log_level == "INFO"
 
 
@@ -23,9 +29,14 @@ def test_environment_variable_overrides_default(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_env_file_is_read(tmp_path: Path) -> None:
-    (tmp_path / ".env").write_text("AGENT_HUB_LOG_LEVEL=DEBUG\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "AGENT_HUB_APP_ENV=dev\nAGENT_HUB_LOG_LEVEL=DEBUG\n", encoding="utf-8"
+    )
 
-    assert get_settings().log_level == "DEBUG"
+    settings = get_settings()
+
+    assert settings.app_env == "dev"
+    assert settings.log_level == "DEBUG"
 
 
 def test_environment_variable_beats_env_file(
