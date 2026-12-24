@@ -46,9 +46,10 @@ Billing → Budgets & alerts.
 
 ## Deploy
 
-Run from the repo root, on an up-to-date `develop` or `main`:
-
 Deploy from a clean working tree only (`git status` shows nothing to commit), so the image tag matches the code inside it.
+For now this deploys `develop`; from step 1.5, CI deploys `main`.
+
+Run from the repo root:
 
 ```powershell
 git checkout develop
@@ -117,3 +118,10 @@ gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=
 ```
 
 Or redeploy an older image tag with the deploy command above.
+
+After a rollback, traffic stays pinned to that revision, and new deploys get no traffic.
+When the fix is deployed, send traffic back to the latest revision:
+
+```powershell
+gcloud run services update-traffic agent-hub-api --to-latest
+```
