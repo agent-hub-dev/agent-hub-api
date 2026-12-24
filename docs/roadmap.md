@@ -44,4 +44,4 @@ Tick a step in the same PR that completes it.
 
 **To do in Phase 1:**
 - `app_env` defaults to `local`; make the safe default `prod` (or no default) so a missing variable never turns on local behaviour in production.
-- Uvicorn behind Cloud Run's proxy: set `--forwarded-allow-ips` in step 1.3 so the app sees `https`.
+- Uvicorn behind Cloud Run's proxy: set `--forwarded-allow-ips` so the app sees `https` (own PR, before 1.4).
