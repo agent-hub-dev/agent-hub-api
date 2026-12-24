@@ -7,11 +7,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type AppEnv = Literal["local", "dev", "prod"]
 
-
 class Settings(BaseSettings):
     """Typed, validated application settings.
 
-    `app_env` is required; every other field falls back to its default.
+    Values come from `AGENT_HUB_`-prefixed environment variables first, then the `.env` file,
+    then the defaults below. `app_env` is required; every other field falls back to its default.
 
     Attributes:
         app_name: Name of the application, used in logs and responses.
