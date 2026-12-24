@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "agent-hub"
-    app_env: AppEnv = "local"
+    app_env: AppEnv
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
@@ -43,4 +43,4 @@ def get_settings() -> Settings:
     Raises:
         pydantic.ValidationError: If a setting has an invalid value.
     """
-    return Settings()
+    return Settings()  # pyright: ignore[reportCallIssue]  # app_env comes from the environment

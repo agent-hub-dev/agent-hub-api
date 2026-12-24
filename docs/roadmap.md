@@ -43,5 +43,4 @@ Tick a step in the same PR that completes it.
 | 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
 
 **To do in Phase 1:**
-- `app_env` defaults to `local`; make the safe default `prod` (or no default) so a missing variable never turns on local behaviour in production.
 - 1.4: carry `AGENT_HUB_APP_ENV` and `FORWARDED_ALLOW_IPS` into the Terraform service definition, so the first apply doesn't drop them.
