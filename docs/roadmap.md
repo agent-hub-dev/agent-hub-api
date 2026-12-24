@@ -39,8 +39,9 @@ Tick a step in the same PR that completes it.
 | 1.1 Dockerfile | `feat/dockerfile` | [x] |
 | 1.2 Google Cloud setup | (account setup) | [x] |
 | 1.3 First manual deploy | `docs/deploy` | [x] |
-| 1.4 Infrastructure as code | `chore/terraform` | [ ] |
+| 1.4 Infrastructure as code | `chore/terraform` | [x] |
 | 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
 
-**To do in Phase 1:**
-- 1.4: carry `AGENT_HUB_APP_ENV` and `FORWARDED_ALLOW_IPS` into the Terraform service definition, so the first apply doesn't drop them.
+**Deferred:**
+- Give the Cloud Run service its own service account with no roles, and grant only what each agent needs (before Phase 3).
+- Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5).

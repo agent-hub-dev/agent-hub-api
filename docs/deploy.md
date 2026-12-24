@@ -1,7 +1,7 @@
 # Deploy
 
 How to deploy agent-hub-api to Google Cloud Run by hand.
-This is temporary: Terraform (step 1.4) and deploy from CI (step 1.5) will replace it.
+Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5) will replace the manual deploy below.
 
 ## Overview
 
@@ -19,6 +19,7 @@ This is temporary: Terraform (step 1.4) and deploy from CI (step 1.5) will repla
 - [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) (`gcloud`), signed in
 - Docker Desktop, running (`docker info` must work)
 - Access to the project above
+- [Terraform](https://developer.hashicorp.com/terraform/install) 1.17 or newer
 
 ## One-time setup
 
@@ -39,10 +40,22 @@ gcloud artifacts repositories create agent-hub --repository-format=docker --desc
 
 # Let Docker push to it
 gcloud auth configure-docker europe-west1-docker.pkg.dev
+
+# Create the Terraform state bucket
+gcloud storage buckets create gs://agent-hub-prod-518417-tfstate --location=europe-west1 --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update gs://agent-hub-prod-518417-tfstate --versioning
 ```
 
 A budget with alerts (50%, 90%, 100% of $10 a month) is set up in
 Billing → Budgets & alerts.
+The state bucket is created by hand because Terraform needs it before it can run.
+On a new project, the order matters:
+
+1. In `infra/variables.tf`, change `project_id`. In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
+2. Create the state bucket with the commands above, using the new project ID.
+3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
+4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
+5. Run `terraform apply` for the rest: the Cloud Run API, the service and public access.
 
 ## Deploy
 
@@ -61,21 +74,12 @@ $IMAGE = "europe-west1-docker.pkg.dev/agent-hub-prod-518417/agent-hub/agent-hub-
 docker build -t $IMAGE .
 docker push $IMAGE
 
-gcloud run deploy agent-hub-api `
-  --image $IMAGE `
-  --set-env-vars "AGENT_HUB_APP_ENV=prod,FORWARDED_ALLOW_IPS=*" `
-  --allow-unauthenticated `
-  --max-instances 1
+gcloud run deploy agent-hub-api --image $IMAGE
 ```
 
 Images are tagged with the Git commit, so you always know which code is running.
 
-| Flag | Why |
-| --- | --- |
-| `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
-| `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost).
-| `--allow-unauthenticated` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
-| `--max-instances 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
+Only the image changes here. The settings declared in `infra/` (environment variables, scaling, public access) are changed with Terraform.
 
 ## Verify
 
@@ -93,9 +97,9 @@ curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
 
 ## Access and cost
 
-- **Access:** the service is public (`--allow-unauthenticated`). That's fine while it only serves `/health`.
+- **Access:** the service is public (`allUsers` has `run.invoker`, set in `infra/main.tf`). That's fine while it only serves `/health`.
   Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
-- **Cost:** `--max-instances 1` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
+- **Cost:** `max_instance_count = 1` in `infra/main.tf` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
 - **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
@@ -132,3 +136,25 @@ When the fix is deployed, send traffic back to the latest revision:
 ```powershell
 gcloud run services update-traffic agent-hub-api --to-latest
 ```
+
+## Infrastructure (Terraform)
+
+The APIs, the image repository and the Cloud Run service settings are defined in `infra/`.
+State is stored in the `agent-hub-prod-518417-tfstate` bucket (versioned, never public).
+
+```powershell
+gcloud auth application-default login   # once per machine
+cd infra
+terraform init
+terraform plan                           # shows changes, changes nothing
+terraform apply                          # only after reading the plan
+```
+
+| Setting | Why |
+| --- | --- |
+| `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
+| `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
+| `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
+| `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
+
+Terraform ignores the container image: deploys own it, so `terraform apply` never rolls back to an old image.

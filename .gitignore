@@ -228,3 +228,12 @@ CLAUDE.local.md
 
 # Local personal data (bank statements, exports). Tests use made-up fixtures only.
 /data/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+tfplan
+*.tfvars
+*.tfvars.json
