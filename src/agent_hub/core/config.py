@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type AppEnv = Literal["local", "dev", "prod"]
 
+
 class Settings(BaseSettings):
     """Typed, validated application settings.
 
