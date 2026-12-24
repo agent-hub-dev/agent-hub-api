@@ -44,4 +44,4 @@ Tick a step in the same PR that completes it.
 
 **To do in Phase 1:**
 - `app_env` defaults to `local`; make the safe default `prod` (or no default) so a missing variable never turns on local behaviour in production.
-- Uvicorn behind Cloud Run's proxy: set `--forwarded-allow-ips` so the app sees `https` (own PR, before 1.4).
+- 1.4: carry `AGENT_HUB_APP_ENV` and `FORWARDED_ALLOW_IPS` into the Terraform service definition, so the first apply doesn't drop them.

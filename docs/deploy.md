@@ -63,7 +63,7 @@ docker push $IMAGE
 
 gcloud run deploy agent-hub-api `
   --image $IMAGE `
-  --set-env-vars AGENT_HUB_APP_ENV=prod `
+  --set-env-vars "AGENT_HUB_APP_ENV=prod,FORWARDED_ALLOW_IPS=*" `
   --allow-unauthenticated `
   --max-instances 1
 ```
@@ -72,7 +72,8 @@ Images are tagged with the Git commit, so you always know which code is running.
 
 | Flag | Why |
 | --- | --- |
-| `--set-env-vars AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
+| `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
+| `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost).
 | `--allow-unauthenticated` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
 | `--max-instances 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 
@@ -84,6 +85,11 @@ Invoke-RestMethod https://agent-hub-api-1042302037361.europe-west1.run.app/healt
 
 Expected: `status` is `ok`, `version` matches `pyproject.toml`, and `env` is `prod`.
 The first request after a quiet period can take a few seconds (cold start).
+Check the app sees `https` behind the proxy. The redirect must point to `https://`:
+
+```powershell
+curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
+```
 
 ## Access and cost
 
@@ -91,6 +97,7 @@ The first request after a quiet period can take a few seconds (cold start).
   Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
 - **Cost:** `--max-instances 1` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
+- **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
 ## Useful commands
 
