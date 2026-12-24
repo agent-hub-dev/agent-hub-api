@@ -11,9 +11,7 @@ type AppEnv = Literal["local", "dev", "prod"]
 class Settings(BaseSettings):
     """Typed, validated application settings.
 
-    Every field is read from an environment variable with the prefix
-    `AGENT_HUB_` (for example `AGENT_HUB_APP_ENV`), then from `.env`,
-    and falls back to its default.
+    `app_env` is required; every other field falls back to its default.
 
     Attributes:
         app_name: Name of the application, used in logs and responses.
@@ -41,6 +39,7 @@ def get_settings() -> Settings:
         The shared `Settings` instance.
 
     Raises:
-        pydantic.ValidationError: If a setting has an invalid value.
+        pydantic.ValidationError: If a required setting is missing or a setting has an
+            invalid value.
     """
     return Settings()  # pyright: ignore[reportCallIssue]  # app_env comes from the environment
