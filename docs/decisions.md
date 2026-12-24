@@ -60,3 +60,7 @@ Considered: `--forwarded-allow-ips "*"` in the Dockerfile `CMD`; rejected so the
 ## 2026-12-24: App environment is required
 `app_env` has no default, so the app refuses to start when `AGENT_HUB_APP_ENV` is missing, instead of silently running production as `local`. On Cloud Run a bad deploy fails its startup check and the previous revision keeps serving. Local setups get the value from `.env` (copied from `.env.example`). `get_settings()` silences pyright's missing-argument error on that one line, because pydantic-settings fills the field from the environment at runtime.
 Considered: defaulting to `prod`; rejected because local runs would then silently behave like production.
+
+## 2026-12-24: Infrastructure as code with Terraform
+The Cloud Run service, the image repository and the APIs are defined in `infra/` and were imported into Terraform, so the plan showed no changes to the live service. State lives in a versioned Cloud Storage bucket created by hand, because Terraform needs it before it can run. Terraform ignores the container image: deploys own the image, Terraform owns the settings declared in `infra/`.
+Considered: keeping `gcloud` commands only; rejected because settings would live only in the cloud and in terminal history, not in reviewed code. Managing the image in Terraform too; rejected because every apply would fight with deploys.
