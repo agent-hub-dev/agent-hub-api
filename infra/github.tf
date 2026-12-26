@@ -46,6 +46,7 @@ resource "google_service_account" "deployer" {
 }
 
 # Workflows from this repo (that pass the condition above) may act as the deployer
+# Any provider in the github pool can use this. The main-branch check lives only in the provider's attribute_condition.
 resource "google_service_account_iam_member" "deployer_from_github" {
   service_account_id = google_service_account.deployer.name
   role               = "roles/iam.workloadIdentityUser"
