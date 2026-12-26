@@ -68,3 +68,7 @@ Considered: keeping `gcloud` commands only; rejected because settings would live
 ## 2026-12-26: Dedicated runtime service account
 The Cloud Run service runs as its own service account, `agent-hub-api`, with no roles, instead of the project's default compute account, which has the Editor role in this project. A bug in the public API can then reach nothing else in the project. Roles are added one at a time when an agent needs them. It also limits what the CI deployer can do later, because deploying needs permission to act as this account.
 Considered: keeping the default account; rejected because its broad rights would be reachable through a public endpoint and, from step 1.5c, through CI.
+
+## 2026-12-26: Keyless CI login with Workload Identity Federation
+GitHub Actions logs in to Google with short-lived tokens through Workload Identity Federation instead of a service account key. GitHub signs tokens for every repository with the same issuer, so the provider only accepts tokens from this repository's ID and the `main` branch. CI acts as `github-deployer`, whose roles are each granted on a single resource: push to the image repository, deploy the service, and act as the runtime account only.
+Considered: a service account key stored as a GitHub secret; rejected because it is a long-lived password that works from anywhere if it leaks. Matching on the repository name; rejected because a deleted or renamed repo's name can be taken by someone else.

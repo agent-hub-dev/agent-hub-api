@@ -42,7 +42,7 @@ Tick a step in the same PR that completes it.
 | 1.4 Infrastructure as code | `chore/terraform` | [x] |
 | 1.5a Runtime service account | `chore/runtime-service-account` | [x] |
 | 1.5b Keyless GitHub login (WIF) | `chore/github-wif` | [ ] |
-| 1.5c Deploy from CI | `chore/deploy-workflow` | [ ] |
+| 1.5c Deploy from CI | `chore/deploy-workflow` | [x] |
 
 **Deferred:**
 - Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5c).
