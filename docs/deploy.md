@@ -160,5 +160,7 @@ terraform apply                          # only after reading the plan
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
 | `agent-hub-api` service account | The service runs as its own identity with no roles, not the project's default account. Grant roles one at a time when an agent needs them. |
+| Workload Identity Federation (`github` pool) | CI logs in to Google without a key. Only tokens from this repository's `main` branch are accepted, checked by repository ID, which stays the same if the repo is renamed. |
+| `github-deployer` service account | What CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
 
 Terraform ignores the container image: deploys own it, so `terraform apply` never rolls back to an old image.

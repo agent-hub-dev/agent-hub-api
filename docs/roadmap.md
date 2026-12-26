@@ -41,7 +41,7 @@ Tick a step in the same PR that completes it.
 | 1.3 First manual deploy | `docs/deploy` | [x] |
 | 1.4 Infrastructure as code | `chore/terraform` | [x] |
 | 1.5a Runtime service account | `chore/runtime-service-account` | [x] |
-| 1.5b Keyless GitHub login (WIF) | `chore/github-wif` | [ ] |
+| 1.5b Keyless GitHub login (WIF) | `chore/github-wif` | [x] |
 | 1.5c Deploy from CI | `chore/deploy-workflow` | [ ] |
 
 **Deferred:**

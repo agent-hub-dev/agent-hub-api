@@ -9,3 +9,9 @@ variable "region" {
   type        = string
   default     = "europe-west1"
 }
+
+variable "github_repository_id" {
+  description = "Numeric ID of the agent-hub-api GitHub repository (stays the same if the repo is renamed)."
+  type        = string
+  default     = "1504219694"
+}
