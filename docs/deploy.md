@@ -121,17 +121,19 @@ gcloud artifacts docker images list europe-west1-docker.pkg.dev/agent-hub-prod-5
 
 ## Roll back
 
-Send all traffic to an earlier revision:
+**Preferred:** redeploy an older image tag with the deploy command above. The new revision gets the old code with today's settings.
+
+**Faster, with care:** send all traffic to an earlier revision. Each revision keeps the settings it was created with, including its service account, so check that first:
 
 ```powershell
 gcloud run revisions list --service agent-hub-api
+gcloud run revisions describe <revision-name> --format="value(spec.serviceAccountName)"
 gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=100
 ```
 
-Prefer redeploying an older image tag with the deploy command above: the new revision keeps today's settings.
-Each revision keeps the settings it was created with. Revisions `00001` to `00003` run as the default compute account, which has the Editor role, so never route traffic to them.
+Only route traffic to a revision that runs as `agent-hub-api@agent-hub-prod-518417.iam.gserviceaccount.com`.
 
-After a rollback, traffic stays pinned to that revision, and new deploys get no traffic.
+After an `update-traffic` rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
 
 ```powershell
