@@ -66,5 +66,5 @@ The Cloud Run service, the image repository and the APIs are defined in `infra/`
 Considered: keeping `gcloud` commands only; rejected because settings would live only in the cloud and in terminal history, not in reviewed code. Managing the image in Terraform too; rejected because every apply would fight with deploys.
 
 ## 2026-12-26: Dedicated runtime service account
-The Cloud Run service runs as its own service account, `agent-hub-api`, with no roles, instead of the project's default compute account, which often has the Editor role. A bug in the public API can then reach nothing else in the project. Roles are added one at a time when an agent needs them. It also limits what the CI deployer can do later, because deploying needs permission to act as this account.
-Considered: keeping the default account; rejected because its broad rights would be reachable through a public endpoint and, from step 1.5, through CI.
+The Cloud Run service runs as its own service account, `agent-hub-api`, with no roles, instead of the project's default compute account, which has the Editor role in this project. A bug in the public API can then reach nothing else in the project. Roles are added one at a time when an agent needs them. It also limits what the CI deployer can do later, because deploying needs permission to act as this account.
+Considered: keeping the default account; rejected because its broad rights would be reachable through a public endpoint and, from step 1.5c, through CI.

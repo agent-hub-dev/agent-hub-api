@@ -46,3 +46,4 @@ Tick a step in the same PR that completes it.
 
 **Deferred:**
 - Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5c).
+- Remove the Editor role from the default compute service account, after checking that nothing else uses it.

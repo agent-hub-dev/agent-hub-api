@@ -1,7 +1,7 @@
 # Deploy
 
 How to deploy agent-hub-api to Google Cloud Run by hand.
-Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5) will replace the manual deploy below.
+Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5c) will replace the manual deploy below.
 
 ## Overview
 
@@ -55,12 +55,12 @@ On a new project, the order matters:
 2. Create the state bucket with the commands above, using the new project ID.
 3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
 4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
-5. Run `terraform apply` for the rest: the Cloud Run API, the service and public access.
+5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service account, the service and public access.
 
 ## Deploy
 
 Deploy from a clean working tree only (`git status` shows nothing to commit), so the image tag matches the code inside it.
-For now this deploys `develop`; from step 1.5, CI deploys `main`.
+For now this deploys `develop`; from step 1.5c, CI deploys `main`.
 
 Run from the repo root:
 
@@ -79,7 +79,7 @@ gcloud run deploy agent-hub-api --image $IMAGE
 
 Images are tagged with the Git commit, so you always know which code is running.
 
-Only the image changes here. The settings declared in `infra/` (environment variables, scaling, public access) are changed with Terraform.
+Only the image changes here. The settings declared in `infra/` (environment variables, scaling, public access, service account) are changed with Terraform.
 
 ## Verify
 
@@ -128,7 +128,8 @@ gcloud run revisions list --service agent-hub-api
 gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=100
 ```
 
-Or redeploy an older image tag with the deploy command above.
+Prefer redeploying an older image tag with the deploy command above: the new revision keeps today's settings.
+Each revision keeps the settings it was created with. Revisions `00001` to `00003` run as the default compute account, which has the Editor role, so never route traffic to them.
 
 After a rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
