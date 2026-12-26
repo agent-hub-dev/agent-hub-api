@@ -40,8 +40,9 @@ Tick a step in the same PR that completes it.
 | 1.2 Google Cloud setup | (account setup) | [x] |
 | 1.3 First manual deploy | `docs/deploy` | [x] |
 | 1.4 Infrastructure as code | `chore/terraform` | [x] |
-| 1.5 Deploy from CI | `chore/deploy-workflow` | [ ] |
+| 1.5a Runtime service account | `chore/runtime-service-account` | [x] |
+| 1.5b Keyless GitHub login (WIF) | `chore/github-wif` | [ ] |
+| 1.5c Deploy from CI | `chore/deploy-workflow` | [ ] |
 
 **Deferred:**
-- Give the Cloud Run service its own service account with no roles, and grant only what each agent needs (before Phase 3).
-- Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5).
+- Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5c).
