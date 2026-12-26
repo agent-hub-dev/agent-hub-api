@@ -1,7 +1,7 @@
 # Deploy
 
 How to deploy agent-hub-api to Google Cloud Run by hand.
-Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5) will replace the manual deploy below.
+Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5c) will replace the manual deploy below.
 
 ## Overview
 
@@ -55,12 +55,12 @@ On a new project, the order matters:
 2. Create the state bucket with the commands above, using the new project ID.
 3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
 4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
-5. Run `terraform apply` for the rest: the Cloud Run API, the service and public access.
+5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service account, the service and public access.
 
 ## Deploy
 
 Deploy from a clean working tree only (`git status` shows nothing to commit), so the image tag matches the code inside it.
-For now this deploys `develop`; from step 1.5, CI deploys `main`.
+For now this deploys `develop`; from step 1.5c, CI deploys `main`.
 
 Run from the repo root:
 
@@ -79,7 +79,7 @@ gcloud run deploy agent-hub-api --image $IMAGE
 
 Images are tagged with the Git commit, so you always know which code is running.
 
-Only the image changes here. The settings declared in `infra/` (environment variables, scaling, public access) are changed with Terraform.
+Only the image changes here. The settings declared in `infra/` (environment variables, scaling, public access, service account) are changed with Terraform.
 
 ## Verify
 
@@ -121,16 +121,19 @@ gcloud artifacts docker images list europe-west1-docker.pkg.dev/agent-hub-prod-5
 
 ## Roll back
 
-Send all traffic to an earlier revision:
+**Preferred:** redeploy an older image tag with the deploy command above. The new revision gets the old code with today's settings.
+
+**Faster, with care:** send all traffic to an earlier revision. Each revision keeps the settings it was created with, including its service account, so check that first:
 
 ```powershell
 gcloud run revisions list --service agent-hub-api
+gcloud run revisions describe <revision-name> --format="value(spec.serviceAccountName)"
 gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=100
 ```
 
-Or redeploy an older image tag with the deploy command above.
+Only route traffic to a revision that runs as `agent-hub-api@agent-hub-prod-518417.iam.gserviceaccount.com`.
 
-After a rollback, traffic stays pinned to that revision, and new deploys get no traffic.
+After an `update-traffic` rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
 
 ```powershell
@@ -156,5 +159,6 @@ terraform apply                          # only after reading the plan
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
+| `agent-hub-api` service account | The service runs as its own identity with no roles, not the project's default account. Grant roles one at a time when an agent needs them. |
 
 Terraform ignores the container image: deploys own it, so `terraform apply` never rolls back to an old image.

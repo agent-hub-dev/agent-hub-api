@@ -9,6 +9,11 @@ resource "google_project_service" "artifactregistry" {
   disable_on_destroy = false
 }
 
+resource "google_project_service" "iam" {
+  service            = "iam.googleapis.com"
+  disable_on_destroy = false
+}
+
 # Where Docker images are stored
 resource "google_artifact_registry_repository" "agent_hub" {
   depends_on = [google_project_service.artifactregistry]
@@ -17,6 +22,15 @@ resource "google_artifact_registry_repository" "agent_hub" {
   location      = var.region
   format        = "DOCKER"
   description   = "agent-hub container images"
+}
+
+# Identity the API runs as. No roles: grant only what it needs, when it needs it.
+resource "google_service_account" "api_runtime" {
+  depends_on = [google_project_service.iam]
+
+  account_id   = "agent-hub-api"
+  display_name = "agent-hub-api runtime"
+  description  = "Runs the agent-hub-api Cloud Run service."
 }
 
 # The API service
@@ -28,12 +42,14 @@ resource "google_cloud_run_v2_service" "api" {
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
+    service_account = google_service_account.api_runtime.email
+
     scaling {
       max_instance_count = 1
     }
 
     containers {
-      # Initial image only. Deploys (manual now, CI from step 1.5) change it.
+      # Initial image only. Deploys (manual now, CI from step 1.5c) change it.
       image = "${var.region}-docker.pkg.dev/${var.project_id}/agent-hub/agent-hub-api:b3914cc"
 
       env {
