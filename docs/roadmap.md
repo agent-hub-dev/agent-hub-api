@@ -32,6 +32,19 @@ Tick a step in the same PR that completes it.
 
 **Deferred:** add an import-linter `independence` contract for `agent_hub.agents.*` in the same PR as the first agent (Phase 3).
 
+## Phase 0: Web steps (agent-hub-web)
+
+Web PRs can't change this repo, so these rows are ticked together when web Phase 0 is done.
+
+| Step | Branch | Done |
+|---|---|---|
+| W0.1 Repository hygiene | `chore/repo-setup` | [x] |
+| W0.2 Vite scaffold | `chore/scaffold` | [ ] |
+| W0.3 Tooling | `chore/tooling` | [ ] |
+| W0.4 API proxy | `feat/api-proxy` | [ ] |
+| W0.5 Health page | `feat/health-page` | [ ] |
+| W0.6 CI | `chore/ci` | [ ] |
+
 ## Phase 1: Deploy to Cloud Run
 
 | Step | Branch | Done |
