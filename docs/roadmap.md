@@ -39,11 +39,14 @@ Web PRs can't change this repo, so these rows are ticked together when web Phase
 | Step | Branch | Done |
 |---|---|---|
 | W0.1 Repository hygiene | `chore/repo-setup` | [x] |
-| W0.2 Vite scaffold | `chore/scaffold` | [ ] |
-| W0.3 Tooling | `chore/tooling` | [ ] |
-| W0.4 API proxy | `feat/api-proxy` | [ ] |
-| W0.5 Health page | `feat/health-page` | [ ] |
-| W0.6 CI | `chore/ci` | [ ] |
+| W0.2 Vite scaffold | `chore/scaffold` | [x] |
+| W0.3 Tooling | `chore/tooling` | [x] |
+| W0.4 API proxy | `feat/api-proxy` | [x] |
+| W0.5 Health page | `feat/health-page` | [x] |
+| W0.6 CI | `chore/ci` | [x] |
+| W0.7 Schema drift check | `chore/schema-drift` | [ ] |
+
+W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed API's `/openapi.json` and fails when it changes. It isn't a required PR check, so an API deploy never blocks unrelated web PRs.
 
 **Deferred:** CORS on the API (exact allowed origins from `Settings`, credentials allowed) before the web app is first deployed.
 
