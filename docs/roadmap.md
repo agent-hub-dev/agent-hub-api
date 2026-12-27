@@ -32,6 +32,22 @@ Tick a step in the same PR that completes it.
 
 **Deferred:** add an import-linter `independence` contract for `agent_hub.agents.*` in the same PR as the first agent (Phase 3).
 
+## Phase 0: Web steps (agent-hub-web)
+
+Web PRs can't change this repo, so these rows are ticked together when web Phase 0 is done.
+
+| Step | Branch | Done |
+|---|---|---|
+| W0.1 Repository hygiene | `chore/repo-setup` | [x] |
+| W0.2 Vite scaffold | `chore/scaffold` | [x] |
+| W0.3 Tooling | `chore/tooling` | [x] |
+| W0.4 API proxy | `feat/api-proxy` | [x] |
+| W0.5 Health page | `feat/health-page` | [x] |
+| W0.6 CI | `chore/ci` | [x] |
+| W0.7 Schema drift check | `chore/schema-drift` | [x] |
+
+W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed API's `/openapi.json` and fails when it changes. It isn't a required PR check, so an API deploy never blocks unrelated web PRs. It also goes red while web `develop` is ahead of the released API.
+
 ## Phase 1: Deploy to Cloud Run
 
 | Step | Branch | Done |
@@ -47,3 +63,13 @@ Tick a step in the same PR that completes it.
 **Deferred:**
 - Remove the Editor role from the default compute service account, after checking that nothing else uses it.
 - Add an HTTP startup probe on `/health`, and before real users deploy new revisions with `--no-traffic` and a tag, test them, then switch traffic.
+
+## Phase 1: Web steps (first web deploy)
+
+| Step | Repo | Branch | Done |
+|---|---|---|---|
+| W1.1 CORS | api | `feat/cors` | [x] |
+| W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [x] |
+| W1.3 Deploy from CI | web | `chore/deploy-workflow` | [ ] |
+| W1.4 First web release (`v0.1.0`; drift check compares `main`) | web | release | [ ] |
+| W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |

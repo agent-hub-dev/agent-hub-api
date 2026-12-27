@@ -60,14 +60,19 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "FORWARDED_ALLOW_IPS"
         value = "*"
       }
+      env {
+        # Every URL of the web service (Cloud Run gives each service two), as the JSON
+        # list the API expects. A plain URL would stop the API from starting.
+        name  = "AGENT_HUB_CORS_ORIGINS"
+        value = jsonencode(google_cloud_run_v2_service.web.urls)
+      }
     }
   }
 
   lifecycle {
-    # Deploys own the image and the revision name; Terraform owns the settings declared here.
+    # Deploys own the image; Terraform owns the settings declared here.
     ignore_changes = [
       template[0].containers[0].image,
-      template[0].revision,
       client,
       client_version,
     ]
