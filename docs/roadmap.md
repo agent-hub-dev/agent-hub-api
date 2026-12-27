@@ -42,8 +42,8 @@ Tick a step in the same PR that completes it.
 | 1.4 Infrastructure as code | `chore/terraform` | [x] |
 | 1.5a Runtime service account | `chore/runtime-service-account` | [x] |
 | 1.5b Keyless GitHub login (WIF) | `chore/github-wif` | [x] |
-| 1.5c Deploy from CI | `chore/deploy-workflow` | [ ] |
+| 1.5c Deploy from CI | `chore/deploy-workflow` | [x] |
 
 **Deferred:**
-- Add a CI job with `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` (in step 1.5c).
 - Remove the Editor role from the default compute service account, after checking that nothing else uses it.
+- Add an HTTP startup probe on `/health`, and before real users deploy new revisions with `--no-traffic` and a tag, test them, then switch traffic.

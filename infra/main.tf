@@ -49,7 +49,7 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     containers {
-      # Initial image only. Deploys (manual now, CI from step 1.5c) change it.
+      # Initial image only. Deploys (CI on push to main, manual as fallback) change it.
       image = "${var.region}-docker.pkg.dev/${var.project_id}/agent-hub/agent-hub-api:b3914cc"
 
       env {
