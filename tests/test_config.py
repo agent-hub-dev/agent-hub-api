@@ -53,3 +53,29 @@ def test_invalid_value_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValidationError):
         get_settings()
+
+
+def test_cors_origins_default_to_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
+    assert get_settings().cors_origins == []
+
+
+def test_cors_origins_are_read_as_json_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv(
+        "AGENT_HUB_CORS_ORIGINS", '["https://a.example.com", "http://localhost:4173"]'
+    )
+
+    assert get_settings().cors_origins == ["https://a.example.com", "http://localhost:4173"]
+
+
+@pytest.mark.parametrize(
+    "origin", ["*", "https://a.example.com/", "https://a.example.com/path", "a.example.com"]
+)
+def test_invalid_cors_origin_is_rejected(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_CORS_ORIGINS", f'["{origin}"]')
+
+    with pytest.raises(ValidationError, match="not an origin"):
+        get_settings()
