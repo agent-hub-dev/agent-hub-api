@@ -104,18 +104,20 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker push "$IMAGE"
 
-      - name: Deploy (only the image changes; Terraform owns the rest)
-        run: gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+      - name: Name this run's revision
+        run: echo "SUFFIX=${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
-      - name: Check the new image is serving
+      - name: Deploy (only the image changes; Terraform owns the rest)
+        run: gcloud run deploy "$SERVICE" --image "$IMAGE" --revision-suffix "$SUFFIX" --region "$REGION" --project "$PROJECT" --quiet
+
+      - name: Check this run's revision is serving
         run: |
-          expected=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")
+          expected="$SERVICE-$SUFFIX"
           revision=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.latestReadyRevisionName)')
           serving=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].revisionName)')
           percent=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].percent)')
-          image=$(gcloud run revisions describe "$revision" --region "$REGION" --project "$PROJECT" --format='value(spec.containers[0].image)')
           url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.url)')
-          echo "latest ready: $revision, serving: $serving ($percent%), image: $image"
-          test "$image" = "$expected" || { echo "Latest revision runs $image, expected $expected"; exit 1; }
-          test "$serving" = "$revision" && test "$percent" = "100" || { echo "The new revision does not get all traffic (pinned after a rollback?)"; exit 1; }
+          echo "expected: $expected, latest ready: $revision, serving: $serving ($percent%)"
+          test "$revision" = "$expected" || { echo "Latest ready revision is $revision, expected $expected"; exit 1; }
+          test "$serving" = "$expected" && test "$percent" = "100" || { echo "This run's revision does not get all traffic (pinned after a rollback?)"; exit 1; }
           curl -fsS --max-time 10 --retry 3 --retry-all-errors "$url/health"

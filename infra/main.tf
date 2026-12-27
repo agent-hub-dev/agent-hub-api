@@ -64,9 +64,10 @@ resource "google_cloud_run_v2_service" "api" {
   }
 
   lifecycle {
-    # Deploys own the image; Terraform owns the settings declared here.
+    # Deploys own the image and the revision name; Terraform owns the settings declared here.
     ignore_changes = [
       template[0].containers[0].image,
+      template[0].revision,
       client,
       client_version,
     ]
