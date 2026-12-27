@@ -17,8 +17,10 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version=APP_VERSION)
 
-    # The web app runs on its own domain. Only the listed origins may call the API from a
-    # browser, with cookies; no origins configured means no CORS headers at all.
+    # The web app runs on its own domain. CORS lets browsers on the listed origins read API
+    # responses, with cookies. It is not access control: requests from other origins still
+    # reach the endpoints. Once there is a login, state-changing endpoints need their own
+    # CSRF protection (SameSite cookies plus an Origin check). No origins, no CORS headers.
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,

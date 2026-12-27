@@ -46,7 +46,7 @@ Web PRs can't change this repo, so these rows are ticked together when web Phase
 | W0.6 CI | `chore/ci` | [x] |
 | W0.7 Schema drift check | `chore/schema-drift` | [x] |
 
-W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed API's `/openapi.json` and fails when it changes. It isn't a required PR check, so an API deploy never blocks unrelated web PRs.
+W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed API's `/openapi.json` and fails when it changes. It isn't a required PR check, so an API deploy never blocks unrelated web PRs. It also goes red while web `develop` is ahead of the released API.
 
 ## Phase 1: Deploy to Cloud Run
 

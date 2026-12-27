@@ -49,3 +49,20 @@ def test_no_cors_headers_without_configured_origins(monkeypatch: pytest.MonkeyPa
     response = client.get("/health", headers={"Origin": WEB_ORIGIN})
 
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_preflight_for_json_post_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, f'["{WEB_ORIGIN}"]')
+
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": WEB_ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
+    assert "POST" in response.headers["access-control-allow-methods"]
