@@ -45,6 +45,8 @@ Web PRs can't change this repo, so these rows are ticked together when web Phase
 | W0.5 Health page | `feat/health-page` | [ ] |
 | W0.6 CI | `chore/ci` | [ ] |
 
+**Deferred:** CORS on the API (exact allowed origins from `Settings`, credentials allowed) before the web app is first deployed.
+
 ## Phase 1: Deploy to Cloud Run
 
 | Step | Branch | Done |
