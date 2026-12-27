@@ -57,7 +57,7 @@ jobs:
       - run: terraform init -backend=false
       - run: terraform validate
 
-    # Deploys to Cloud Run after every push to main, once all checks pass
+  # Deploys to Cloud Run after every push to main, once all checks pass
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [check, image, terraform]
