@@ -66,10 +66,14 @@ W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed 
 
 ## Phase 1: Web steps (first web deploy)
 
+Web PRs can't change this repo, so web rows are ticked here once they're merged.
+
 | Step | Repo | Branch | Done |
 |---|---|---|---|
 | W1.1 CORS | api | `feat/cors` | [x] |
 | W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [x] |
-| W1.3 Deploy from CI | web | `chore/deploy-workflow` | [ ] |
-| W1.4 First web release (`v0.1.0`; drift check compares `main`) | web | release | [ ] |
+| W1.3 Deploy from CI | web | `chore/deploy-workflow` | [x] |
+| W1.4 First releases: API `v0.3.0`, then web `v0.1.0` (scheduled drift runs compare `main`) | both | `chore/release-prep-0.1.0`, release PRs | [x] |
 | W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |
+
+**Deferred:** a Content Security Policy for the web app. Its `connect-src` must name the API's URL, so the header is built per deploy.
