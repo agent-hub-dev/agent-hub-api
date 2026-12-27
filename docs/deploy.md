@@ -51,12 +51,12 @@ Billing → Budgets & alerts.
 The state bucket is created by hand because Terraform needs it before it can run.
 On a new project, the order matters:
 
-1. In `infra/variables.tf`, change `project_id` and `github_repository_id`. In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
+1. In `infra/variables.tf`, change `project_id`, `github_repository_id` and `github_web_repository_id` (the numeric IDs of the two GitHub repos: `gh api repos/<owner>/<repo> --jq .id`). In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
 2. Create the state bucket with the commands above, using the new project ID.
 3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
 4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
-5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service account, the service and public access.
-6. Run `terraform output` and put the two values into the `deploy` job in `.github/workflows/ci.yml`.
+5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service accounts, both services, public access and the GitHub login. The web service starts with Google's `hello` placeholder image until web CI deploys it.
+6. Run `terraform output`. Put `workload_identity_provider` and `deployer_service_account` into the `deploy` job in this repo's `.github/workflows/ci.yml`, and the three `web_*` values into agent-hub-web's deploy workflow.
 
 ## Deploy
 
@@ -161,7 +161,10 @@ terraform apply                          # only after reading the plan
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
 | `agent-hub-api` service account | The service runs as its own identity with no roles, not the project's default account. Grant roles one at a time when an agent needs them. |
-| Workload Identity Federation (`github` pool) | CI logs in to Google without a key. Only tokens from this repository's `main` branch are accepted, checked by repository ID, which stays the same if the repo is renamed. |
-| `github-deployer` service account | What CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
+| `AGENT_HUB_CORS_ORIGINS` | Both URLs of the web service, as a JSON list (`jsonencode`), so browsers on the web app can read API responses. Terraform reads the URLs from the service; nothing is typed by hand. |
+| Workload Identity Federation (`github` pool) | CI logs in to Google without a key. The pool has one provider per repo (`agent-hub-api`, `agent-hub-web`), and each accepts only tokens from its own repository's `main` branch, checked by repository ID, which stays the same if a repo is renamed. |
+| `github-deployer` service account | What this repo's CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
+| `agent-hub-web` service (`infra/web.tf`) | The web app: public, `max_instance_count = 1`, runs as the `agent-hub-web` service account with no roles. Images go to their own `agent-hub-web` repository, so web CI can't overwrite API images. |
+| `github-web-deployer` service account | What agent-hub-web's CI deploys as: push to the `agent-hub-web` repository, deploy the `agent-hub-web` service, and act as `agent-hub-web` only. It can't touch the API. |
 
 Terraform ignores the container image: deploys own it, so `terraform apply` never rolls back to an old image.

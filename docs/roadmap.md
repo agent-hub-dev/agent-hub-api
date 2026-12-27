@@ -69,7 +69,7 @@ W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed 
 | Step | Repo | Branch | Done |
 |---|---|---|---|
 | W1.1 CORS | api | `feat/cors` | [x] |
-| W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [ ] |
+| W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [x] |
 | W1.3 Deploy from CI | web | `chore/deploy-workflow` | [ ] |
 | W1.4 First web release (`v0.1.0`; drift check compares `main`) | web | release | [ ] |
 | W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |

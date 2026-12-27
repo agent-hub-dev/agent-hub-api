@@ -60,6 +60,12 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "FORWARDED_ALLOW_IPS"
         value = "*"
       }
+      env {
+        # Every URL of the web service (Cloud Run gives each service two), as the JSON
+        # list the API expects. A plain URL would stop the API from starting.
+        name  = "AGENT_HUB_CORS_ORIGINS"
+        value = jsonencode(google_cloud_run_v2_service.web.urls)
+      }
     }
   }
 

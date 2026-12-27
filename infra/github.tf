@@ -9,7 +9,7 @@ resource "google_project_service" "iamcredentials" {
   disable_on_destroy = false
 }
 
-# Trusts GitHub's OIDC tokens, but only from this repo's main branch
+# Trusts GitHub's OIDC tokens. Each provider in the pool decides which repo and branch it accepts.
 resource "google_iam_workload_identity_pool" "github" {
   depends_on = [google_project_service.sts]
 
@@ -17,6 +17,7 @@ resource "google_iam_workload_identity_pool" "github" {
   display_name              = "GitHub Actions"
 }
 
+# agent-hub-api: only this repo's main branch
 resource "google_iam_workload_identity_pool_provider" "github" {
   workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
   workload_identity_pool_provider_id = "agent-hub-api"
