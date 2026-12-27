@@ -1,7 +1,7 @@
 # Deploy
 
-How to deploy agent-hub-api to Google Cloud Run by hand.
-Terraform (`infra/`) manages the service settings. Deploy from CI (step 1.5c) will replace the manual deploy below.
+How agent-hub-api gets to Google Cloud Run.
+Every push to `main` is deployed by CI (the `deploy` job in `.github/workflows/ci.yml`). The manual deploy below is the fallback, for when CI is down. Terraform (`infra/`) manages the service settings.
 
 ## Overview
 
@@ -51,16 +51,17 @@ Billing → Budgets & alerts.
 The state bucket is created by hand because Terraform needs it before it can run.
 On a new project, the order matters:
 
-1. In `infra/variables.tf`, change `project_id`. In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
+1. In `infra/variables.tf`, change `project_id` and `github_repository_id`. In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
 2. Create the state bucket with the commands above, using the new project ID.
 3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
 4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
 5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service account, the service and public access.
+6. Run `terraform output` and put the two values into the `deploy` job in `.github/workflows/ci.yml`.
 
 ## Deploy
 
 Deploy from a clean working tree only (`git status` shows nothing to commit), so the image tag matches the code inside it.
-For now this deploys `develop`; from step 1.5c, CI deploys `main`.
+Normally CI does this. Deploy by hand only when CI can't, and from `main`, so you never ship code that hasn't been released.
 
 Run from the repo root:
 
