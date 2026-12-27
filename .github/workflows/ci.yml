@@ -108,11 +108,15 @@ jobs:
         run: echo "SUFFIX=${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
       - name: Deploy (only the image changes; Terraform owns the rest)
-        run: gcloud run deploy "$SERVICE" --image "$IMAGE" --revision-suffix "$SUFFIX" --region "$REGION" --project "$PROJECT" --quiet
+        run: |
+          revision=$(gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet --format='value(status.latestCreatedRevisionName)')
+          test -n "$revision" || { echo "gcloud did not report the new revision"; exit 1; }
+          echo "Created revision: $revision"
+          echo "REVISION=$revision" >> "$GITHUB_ENV"
 
       - name: Check this run's revision is serving
         run: |
-          expected="$SERVICE-$SUFFIX"
+          expected="$REVISION"
           revision=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.latestReadyRevisionName)')
           serving=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].revisionName)')
           percent=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].percent)')
