@@ -109,12 +109,13 @@ jobs:
 
       - name: Check the new image is serving
         run: |
+          expected=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")
           revision=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.latestReadyRevisionName)')
           serving=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].revisionName)')
           percent=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].percent)')
           image=$(gcloud run revisions describe "$revision" --region "$REGION" --project "$PROJECT" --format='value(spec.containers[0].image)')
           url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.url)')
           echo "latest ready: $revision, serving: $serving ($percent%), image: $image"
-          test "$image" = "$IMAGE" || { echo "Latest revision runs a different image"; exit 1; }
+          test "$image" = "$expected" || { echo "Latest revision runs $image, expected $expected"; exit 1; }
           test "$serving" = "$revision" && test "$percent" = "100" || { echo "The new revision does not get all traffic (pinned after a rollback?)"; exit 1; }
           curl -fsS --max-time 10 --retry 3 --retry-all-errors "$url/health"
