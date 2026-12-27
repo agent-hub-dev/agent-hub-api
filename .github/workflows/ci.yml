@@ -57,7 +57,7 @@ jobs:
       - run: terraform init -backend=false
       - run: terraform validate
 
-  # Deploys to Cloud Run after every push to main, once all checks pass
+    # Deploys to Cloud Run after every push to main, once all checks pass
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [check, image, terraform]
@@ -77,6 +77,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
+      - name: Build the image
+        run: docker build -t "$IMAGE" .
+
+      # Test the exact image that will be pushed (build once, ship what was tested)
+      - name: Start the image and check /health
+        run: |
+          docker run -d --name api -p 8080:8080 -e AGENT_HUB_APP_ENV=dev "$IMAGE"
+          for i in $(seq 1 20); do
+            curl -fsS http://localhost:8080/health && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
         with:
           # From `terraform output` in infra/. Names, not secrets.
@@ -85,10 +99,9 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
 
-      - name: Build and push the image
+      - name: Push the image
         run: |
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-          docker build -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Deploy (only the image changes; Terraform owns the rest)
@@ -98,9 +111,10 @@ jobs:
         run: |
           revision=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.latestReadyRevisionName)')
           serving=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].revisionName)')
+          percent=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.traffic[0].percent)')
           image=$(gcloud run revisions describe "$revision" --region "$REGION" --project "$PROJECT" --format='value(spec.containers[0].image)')
           url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.url)')
-          echo "latest ready: $revision, serving: $serving, image: $image"
+          echo "latest ready: $revision, serving: $serving ($percent%), image: $image"
           test "$image" = "$IMAGE" || { echo "Latest revision runs a different image"; exit 1; }
-          test "$serving" = "$revision" || { echo "Traffic is not on the new revision (pinned after a rollback?)"; exit 1; }
-          curl -fsS "$url/health"
+          test "$serving" = "$revision" && test "$percent" = "100" || { echo "The new revision does not get all traffic (pinned after a rollback?)"; exit 1; }
+          curl -fsS --max-time 10 --retry 3 --retry-all-errors "$url/health"

@@ -66,10 +66,10 @@ Normally CI does this. Deploy by hand only when CI can't, and from `main`, so yo
 Run from the repo root:
 
 ```powershell
-git checkout develop
+git checkout main
 git pull --ff-only
 
-$TAG = git rev-parse --short HEAD
+$TAG = git rev-parse HEAD
 $IMAGE = "europe-west1-docker.pkg.dev/agent-hub-prod-518417/agent-hub/agent-hub-api:$TAG"
 
 docker build -t $IMAGE .
