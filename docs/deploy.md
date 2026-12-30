@@ -157,11 +157,11 @@ terraform apply                          # only after reading the plan
 
 | Setting | Why |
 | --- | --- |
-| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. Its only role is `agentHubLlmCaller` (`infra/vertex.tf`): one permission, `aiplatform.endpoints.predict`, enough to call Gemini and nothing else. Grant more one permission at a time, when a call fails with 403. |
+| `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
-| `agent-hub-api` service account | The service runs as its own identity with no roles, not the project's default account. Grant roles one at a time when an agent needs them. |
+| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. Its only role is `agentHubLlmCaller` (`infra/vertex.tf`): one permission, `aiplatform.endpoints.predict`, enough to call Gemini and nothing else. Grant more one permission at a time, when a call fails with 403. |
 | `AGENT_HUB_CORS_ORIGINS` | Both URLs of the web service, as a JSON list (`jsonencode`), so browsers on the web app can read API responses. Terraform reads the URLs from the service; nothing is typed by hand. |
 | Workload Identity Federation (`github` pool) | CI logs in to Google without a key. The pool has one provider per repo (`agent-hub-api`, `agent-hub-web`), and each accepts only tokens from its own repository's `main` branch, checked by repository ID, which stays the same if a repo is renamed. |
 | `github-deployer` service account | What this repo's CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
