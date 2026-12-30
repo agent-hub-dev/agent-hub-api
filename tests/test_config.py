@@ -111,3 +111,21 @@ def test_cors_origin_with_non_default_port_is_accepted(
     monkeypatch.setenv("AGENT_HUB_CORS_ORIGINS", '["http://localhost:4173"]')
 
     assert get_settings().cors_origins == ["http://localhost:4173"]
+
+
+def test_llm_settings_have_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
+    settings = get_settings()
+
+    assert settings.gcp_project == "agent-hub-prod-518417"
+    assert settings.llm_location == "eu"
+    assert settings.llm_model.startswith("gemini-")
+
+
+def test_global_llm_location_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_LLM_LOCATION", "global")
+
+    with pytest.raises(ValidationError, match="llm_location"):
+        get_settings()
