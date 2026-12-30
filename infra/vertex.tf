@@ -6,13 +6,15 @@ resource "google_project_service" "aiplatform" {
 }
 
 # Only what a Gemini call needs: generate, stream and count tokens all use
-# aiplatform.endpoints.predict. The predefined roles/aiplatform.user would also
-# allow training jobs, endpoint deployment and batch jobs. Add a permission here
-# only when a call fails with 403.
+# aiplatform.endpoints.predict (tested as the service account). The predefined
+# roles/aiplatform.user would also allow training jobs, endpoint deployment and
+# batch jobs. Add a permission here only when a call fails with 403.
 resource "google_project_iam_custom_role" "llm_caller" {
+  depends_on = [google_project_service.iam]
+
   role_id     = "agentHubLlmCaller"
   title       = "agent-hub LLM caller"
-  description = "Calls Gemini models on Vertex AI. Nothing else."
+  description = "Calls models on Vertex AI. Nothing else."
   permissions = ["aiplatform.endpoints.predict"]
 }
 

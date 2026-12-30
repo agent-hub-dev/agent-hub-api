@@ -102,7 +102,7 @@ curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
   Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
 - **Cost:** `max_instance_count = 1` in `infra/main.tf` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
-  The budget only sends alerts, often hours late; it never stops spending. Gemini calls are limited in code: auth, per-user rate limits and a max output token cap come with the first LLM endpoint.
+  The budget only sends alerts, often hours late; it never stops spending. Gemini calls will be limited in code: auth, per-user rate limits and a max output token cap come with the first LLM endpoint.
 - **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
 ## Useful commands
