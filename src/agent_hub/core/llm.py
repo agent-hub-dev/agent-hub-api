@@ -5,7 +5,15 @@ from typing import Protocol
 
 
 class LlmError(Exception):
-    """The model gave no usable answer."""
+    """The model gave no usable answer. Base class of the two errors below."""
+
+
+class LlmUnavailableError(LlmError):
+    """Temporary: rate limit, server error, timeout or no connection. Try again later."""
+
+
+class LlmRequestError(LlmError):
+    """Permanent for this request: rejected, not allowed or blocked. Retrying won't help."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,7 +37,7 @@ class LlmReply:
     """One answer from a model.
 
     Attributes:
-        text: The answer.
+        text: The answer. Can be empty when `finish_reason` is `MAX_TOKENS`.
         finish_reason: Why the model stopped, for example `STOP` (normal) or
             `MAX_TOKENS` (cut off).
         usage: Tokens the call used.
@@ -50,12 +58,15 @@ class LlmClient(Protocol):
 
         Args:
             prompt: The user's text.
-            max_output_tokens: Upper limit for the answer's length.
+            max_output_tokens: Upper limit for thinking and answer tokens together.
+                Thinking can use most of it, so a low limit can end with an empty
+                answer and `MAX_TOKENS`.
 
         Returns:
             The answer, its finish reason and token usage.
 
         Raises:
-            LlmError: If the model returned no answer at all.
+            LlmUnavailableError: If the model can't be reached right now.
+            LlmRequestError: If the model rejected or blocked this request.
         """
         ...

@@ -51,6 +51,12 @@ class Settings(BaseSettings):
         cors_origins: Browser origins allowed to read API responses with credentials, such as
             `https://app.example.com`. Set as a JSON list, for example
             `AGENT_HUB_CORS_ORIGINS=["https://app.example.com"]`. Empty turns CORS off.
+        gcp_project: Google Cloud project that runs and pays for the Gemini calls.
+        llm_location: Vertex AI location for Gemini calls. Only `eu`, the EU multi-region
+            endpoint, so requests stay in the EU; `global` would let Google pick any region.
+        llm_model: Gemini model to call. `gemini-3.8-flash` by default: the lite models
+            returned 403 (paid billing account in a supported region required) for this
+            project. Change it with `AGENT_HUB_LLM_MODEL`.
     """
 
     model_config = SettingsConfigDict(
@@ -66,7 +72,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     gcp_project: str = "agent-hub-prod-518417"
     llm_location: Literal["eu"] = "eu"
-    llm_model: str = "gemini-3.5-flash-lite"
+    llm_model: str = "gemini-3.8-flash"
 
     @field_validator("cors_origins")
     @classmethod
