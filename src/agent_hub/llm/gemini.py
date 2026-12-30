@@ -105,7 +105,7 @@ class GeminiClient:
             if exc.code in (408, 429):
                 raise LlmUnavailableError(f"Gemini is busy {detail}") from exc
             if exc.code in (401, 403):
-                raise LlmConfigurationError(f"Gemini refused our credentials {detail}") from exc
+                raise LlmConfigurationError(f"Gemini denied access {detail}") from exc
             raise LlmRequestError(f"Gemini rejected the request {detail}") from exc
         except auth_errors.GoogleAuthError as exc:
             # No credentials, or they couldn't be refreshed (an expired local login)

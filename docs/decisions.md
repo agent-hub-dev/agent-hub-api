@@ -86,5 +86,5 @@ The API calls Gemini on Vertex AI as its own service account, through Applicatio
 Considered: the Gemini Developer API with an API key; rejected because it brings the first secret into a keyless project. `roles/aiplatform.user`; rejected because it also allows training jobs, endpoint deployment and batch jobs. The global endpoint; rejected because Google then picks the region, anywhere in the world.
 
 ## 2026-12-31: The Google Cloud project has a default
-`gcp_project` defaults to `agent-hub-prod-518417`, unlike `app_env`, which is required. There is only one project, so local runs and Cloud Run would set the same value anyway, and a wrong project fails with a clear 403 instead of silently doing the wrong thing.
-Considered: making it required like `app_env`; rejected for now because every container start in CI and Terraform would need it with no benefit. Revisit when a second project (for example staging) exists.
+`gcp_project` defaults to `agent-hub-prod-518417`, unlike `app_env`, which is required. There is only one project, so local runs and Cloud Run would set the same value anyway. The accepted risk: Gemini calls from a local run are billed to the production project. That's fine while I'm the only developer and calls cost fractions of a cent.
+Considered: making it required like `app_env`; rejected for now because every container start in CI and Terraform would need it with no benefit. Revisit when a second project (for example staging) or a second developer exists.
