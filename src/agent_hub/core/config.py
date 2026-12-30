@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     app_env: AppEnv
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     cors_origins: list[str] = []
+    gcp_project: str = "agent-hub-prod-518417"
+    llm_location: Literal["eu"] = "eu"
+    llm_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("cors_origins")
     @classmethod

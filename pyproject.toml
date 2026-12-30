@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.3",
+    "google-genai>=3.12.0",
     "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -44,8 +45,9 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
+addopts = ["--import-mode=importlib", "--strict-markers", "-ra", "-m", "not integration"]
 xfail_strict = true
+markers = ["integration: calls real Google Cloud services; run with `uv run pytest -m integration`"]
 
 [tool.importlinter]
 root_package = "agent_hub"
