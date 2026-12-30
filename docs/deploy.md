@@ -102,6 +102,7 @@ curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
   Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
 - **Cost:** `max_instance_count = 1` in `infra/main.tf` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
+  The budget only sends alerts, often hours late; it never stops spending. Gemini calls are limited in code: auth, per-user rate limits and a max output token cap come with the first LLM endpoint.
 - **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
 ## Useful commands
@@ -156,7 +157,7 @@ terraform apply                          # only after reading the plan
 
 | Setting | Why |
 | --- | --- |
-| `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
+| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. Its only role is `agentHubLlmCaller` (`infra/vertex.tf`): one permission, `aiplatform.endpoints.predict`, enough to call Gemini and nothing else. Grant more one permission at a time, when a call fails with 403. |
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |

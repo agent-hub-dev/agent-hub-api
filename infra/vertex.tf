@@ -5,13 +5,22 @@ resource "google_project_service" "aiplatform" {
   disable_on_destroy = false
 }
 
-# The API may call models, nothing else (no training, no managing endpoints).
-# Project-wide because Vertex AI has no per-model IAM: this is the one grant that
-# can't be scoped to a single resource. Cost is limited in code and by the budget.
-resource "google_project_iam_member" "api_runtime_vertex_user" {
-  depends_on = [google_project_service.aiplatform]
+# Only what a Gemini call needs: generate, stream and count tokens all use
+# aiplatform.endpoints.predict. The predefined roles/aiplatform.user would also
+# allow training jobs, endpoint deployment and batch jobs. Add a permission here
+# only when a call fails with 403.
+resource "google_project_iam_custom_role" "llm_caller" {
+  role_id     = "agentHubLlmCaller"
+  title       = "agent-hub LLM caller"
+  description = "Calls Gemini models on Vertex AI. Nothing else."
+  permissions = ["aiplatform.endpoints.predict"]
+}
 
+# Project-wide because Vertex AI has no per-model IAM. The action is narrowed by
+# the custom role instead. Cost isn't limited by IAM: the budget only alerts, so
+# the first LLM endpoint needs auth, rate limits and a max output token cap.
+resource "google_project_iam_member" "api_runtime_llm_caller" {
   project = var.project_id
-  role    = "roles/aiplatform.user"
+  role    = google_project_iam_custom_role.llm_caller.id
   member  = "serviceAccount:${google_service_account.api_runtime.email}"
 }

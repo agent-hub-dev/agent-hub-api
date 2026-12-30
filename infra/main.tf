@@ -24,7 +24,8 @@ resource "google_artifact_registry_repository" "agent_hub" {
   description   = "agent-hub container images"
 }
 
-# Identity the API runs as. No roles: grant only what it needs, when it needs it.
+# Identity the API runs as. Its only role is calling Gemini (infra/vertex.tf).
+# Grant anything else only when it's needed.
 resource "google_service_account" "api_runtime" {
   depends_on = [google_project_service.iam]
 
