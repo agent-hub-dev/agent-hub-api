@@ -77,3 +77,14 @@ Web PRs can't change this repo, so web rows are ticked here once they're merged.
 | W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |
 
 **Deferred:** a Content Security Policy for the web app. Its `connect-src` must name the API's URL, so the header is built per deploy.
+
+## Phase 2: First LLM call
+
+| Step | Branch | Done |
+|---|---|---|
+| 2.1 Vertex AI access (custom role, keyless) | `chore/vertex-ai` | [x] |
+| 2.2 LLM client in `agent_hub/llm/` | `feat/llm-client` | [ ] |
+| 2.3 Protect the endpoint: auth, rate limit, max output tokens | `feat/llm-guardrails` | [ ] |
+| 2.4 First endpoint `POST /chat`, with token and cost logging | `feat/chat-endpoint` | [ ] |
+| 2.5 Streaming (Server-Sent Events) and a chat box in the web app | `feat/chat-streaming` | [ ] |
+| 2.6 Cost control: daily token limit, Vertex quotas, model choice | `feat/cost-control` | [ ] |

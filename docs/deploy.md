@@ -102,6 +102,7 @@ curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
   Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
 - **Cost:** `max_instance_count = 1` in `infra/main.tf` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
+  The budget only sends alerts, often hours late; it never stops spending. Gemini calls will be limited in code: auth, per-user rate limits and a max output token cap come with the first LLM endpoint.
 - **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
 ## Useful commands
@@ -160,7 +161,7 @@ terraform apply                          # only after reading the plan
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
-| `agent-hub-api` service account | The service runs as its own identity with no roles, not the project's default account. Grant roles one at a time when an agent needs them. |
+| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. Its only role is `agentHubLlmCaller` (`infra/vertex.tf`): one permission, `aiplatform.endpoints.predict`, enough to call Gemini and nothing else. Grant more one permission at a time, when a call fails with 403. |
 | `AGENT_HUB_CORS_ORIGINS` | Both URLs of the web service, as a JSON list (`jsonencode`), so browsers on the web app can read API responses. Terraform reads the URLs from the service; nothing is typed by hand. |
 | Workload Identity Federation (`github` pool) | CI logs in to Google without a key. The pool has one provider per repo (`agent-hub-api`, `agent-hub-web`), and each accepts only tokens from its own repository's `main` branch, checked by repository ID, which stays the same if a repo is renamed. |
 | `github-deployer` service account | What this repo's CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
