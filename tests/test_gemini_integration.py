@@ -23,3 +23,4 @@ async def test_gemini_answers_through_the_eu_endpoint(caplog: pytest.LogCaptureF
     assert reply.text.strip()
     assert reply.usage.input_tokens > 0
     assert "aiplatform.eu.rep.googleapis.com" in caplog.text
+    assert "/v1/projects/" in caplog.text
