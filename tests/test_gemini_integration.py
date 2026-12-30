@@ -20,7 +20,6 @@ async def test_gemini_answers_through_the_eu_endpoint(caplog: pytest.LogCaptureF
     with caplog.at_level(logging.INFO, logger="httpx2"):
         reply = await client.generate("Reply with one word: pong", max_output_tokens=200)
 
-    print(reply)
     assert reply.text.strip()
     assert reply.usage.input_tokens > 0
     assert "aiplatform.eu.rep.googleapis.com" in caplog.text

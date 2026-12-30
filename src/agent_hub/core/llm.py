@@ -16,6 +16,13 @@ class LlmRequestError(LlmError):
     """Permanent for this request: rejected, not allowed or blocked. Retrying won't help."""
 
 
+class LlmConfigurationError(LlmError):
+    """The server is set up wrong: expired login, missing permission or billing problem.
+
+    Not the user's fault and not temporary: someone has to fix the setup.
+    """
+
+
 @dataclass(frozen=True, slots=True)
 class TokenUsage:
     """Tokens one call used. Cost is calculated from these.
@@ -37,7 +44,7 @@ class LlmReply:
     """One answer from a model.
 
     Attributes:
-        text: The answer. Can be empty when `finish_reason` is `MAX_TOKENS`.
+        text: The answer. Can be empty when `finish_reason` is `MAX_TOKENS` or `SAFETY`.
         finish_reason: Why the model stopped, for example `STOP` (normal) or
             `MAX_TOKENS` (cut off).
         usage: Tokens the call used.
@@ -68,5 +75,7 @@ class LlmClient(Protocol):
         Raises:
             LlmUnavailableError: If the model can't be reached right now.
             LlmRequestError: If the model rejected or blocked this request.
+            LlmConfigurationError: If the server's credentials, permissions or billing
+                are wrong.
         """
         ...

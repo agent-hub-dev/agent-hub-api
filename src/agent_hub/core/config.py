@@ -54,9 +54,8 @@ class Settings(BaseSettings):
         gcp_project: Google Cloud project that runs and pays for the Gemini calls.
         llm_location: Vertex AI location for Gemini calls. Only `eu`, the EU multi-region
             endpoint, so requests stay in the EU; `global` would let Google pick any region.
-        llm_model: Gemini model to call. `gemini-3.8-flash` by default: the lite models
-            returned 403 (paid billing account in a supported region required) for this
-            project. Change it with `AGENT_HUB_LLM_MODEL`.
+        llm_model: Gemini model to call. A lite model by default: the cheapest family,
+            good enough while learning. Change it with `AGENT_HUB_LLM_MODEL`.
     """
 
     model_config = SettingsConfigDict(
@@ -72,7 +71,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     gcp_project: str = "agent-hub-prod-518417"
     llm_location: Literal["eu"] = "eu"
-    llm_model: str = "gemini-3.8-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("cors_origins")
     @classmethod

@@ -1,15 +1,18 @@
 """Tests for the Gemini client, without network calls."""
 
+import asyncio
 from typing import Any
 
 import httpx2
 import pytest
 from google import genai
+from google.auth import exceptions as auth_errors
 from google.auth.credentials import AnonymousCredentials
 from google.genai import errors, types
 
 from agent_hub.core.llm import (
     LlmClient,
+    LlmConfigurationError,
     LlmReply,
     LlmRequestError,
     LlmUnavailableError,
@@ -190,11 +193,8 @@ async def test_temporary_failures_raise_unavailable_error(
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "error",
-    [
-        errors.ClientError(400, api_error_body(400, "INVALID_ARGUMENT")),
-        errors.ClientError(403, api_error_body(403, "PERMISSION_DENIED")),
-    ],
-    ids=["bad-request", "forbidden"],
+    [errors.ClientError(400, api_error_body(400, "INVALID_ARGUMENT"))],
+    ids=["bad-request"],
 )
 async def test_permanent_failures_raise_request_error(
     monkeypatch: pytest.MonkeyPatch, error: Exception
@@ -205,3 +205,48 @@ async def test_permanent_failures_raise_request_error(
         await client.generate("Hi", max_output_tokens=100)
 
     assert raised.value.__cause__ is error
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "error",
+    [
+        errors.ClientError(401, api_error_body(401, "UNAUTHENTICATED")),
+        errors.ClientError(403, api_error_body(403, "PERMISSION_DENIED")),
+        auth_errors.RefreshError("token expired"),
+        auth_errors.DefaultCredentialsError("no credentials"),
+    ],
+    ids=["unauthenticated", "forbidden", "expired-login", "no-credentials"],
+)
+async def test_setup_failures_raise_configuration_error(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    client = make_failing_client(monkeypatch, error)
+
+    with pytest.raises(LlmConfigurationError) as raised:
+        await client.generate("Hi", max_output_tokens=100)
+
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.anyio
+async def test_slow_call_hits_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    sdk = make_sdk()
+
+    async def slow_generate_content(**kwargs: Any) -> types.GenerateContentResponse:
+        await asyncio.sleep(10)
+        raise AssertionError("the deadline should have stopped this call")
+
+    monkeypatch.setattr(sdk.aio.models, "generate_content", slow_generate_content)
+    client = GeminiClient(sdk, model="gemini-test", deadline_seconds=0.05)
+
+    with pytest.raises(LlmUnavailableError, match="didn't answer"):
+        await client.generate("Hi", max_output_tokens=100)
+
+
+@pytest.mark.anyio
+async def test_transport_error_message_names_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_failing_client(monkeypatch, httpx2.ReadTimeout(""))
+
+    with pytest.raises(LlmUnavailableError, match="ReadTimeout"):
+        await client.generate("Hi", max_output_tokens=100)
