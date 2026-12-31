@@ -67,12 +67,23 @@ def test_missing_and_wrong_key_look_the_same(monkeypatch: pytest.MonkeyPatch) ->
     missing = client.get("/protected")
     wrong = client.get("/protected", headers={"Authorization": "Bearer wrong-key"})
 
+    assert missing.status_code == wrong.status_code == 401
+    assert missing.headers["www-authenticate"] == wrong.headers["www-authenticate"]
     assert missing.json() == wrong.json()
 
 
-def test_no_key_configured_refuses_everyone(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "headers",
+    [{"Authorization": f"Bearer {API_KEY}"}, {}],
+    ids=["with-key", "without-key"],
+)
+def test_no_key_configured_refuses_everyone(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, headers: dict[str, str]
+) -> None:
     client = make_client(monkeypatch, api_key=None)
 
-    response = client.get("/protected", headers={"Authorization": f"Bearer {API_KEY}"})
+    response = client.get("/protected", headers=headers)
 
     assert response.status_code == 500
+    assert response.json() == {"detail": "Server configuration error"}
+    assert "AGENT_HUB_API_KEY is not set" in caplog.text
