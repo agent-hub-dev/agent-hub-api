@@ -54,9 +54,10 @@ On a new project, the order matters:
 1. In `infra/variables.tf`, change `project_id`, `github_repository_id` and `github_web_repository_id` (the numeric IDs of the two GitHub repos: `gh api repos/<owner>/<repo> --jq .id`). In `infra/versions.tf`, change the bucket name, because the backend can't use variables.
 2. Create the state bucket with the commands above, using the new project ID.
 3. In `infra/`, run `terraform init`, then `terraform apply -target=google_artifact_registry_repository.agent_hub`. This enables the Artifact Registry API and creates the repository.
-4. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
-5. Run `terraform apply` for the rest: the Cloud Run and IAM APIs, the service accounts, both services, public access and the GitHub login. The web service starts with Google's `hello` placeholder image until web CI deploys it.
-6. Run `terraform output`. Put `workload_identity_provider` and `deployer_service_account` into the `deploy` job in this repo's `.github/workflows/ci.yml`, and the three `web_*` values into agent-hub-web's deploy workflow.
+4. Run `terraform apply -target=google_secret_manager_secret_iam_member.api_runtime_reads_api_key`. This creates the empty API key secret and lets the API's account read it. Then add the first key version as described in "API key" below, and set its number in `infra/main.tf` (`AGENT_HUB_API_KEY`). The API service can't start while the secret has no version.
+5. Build and push a first image with the tag used in `infra/main.tf`, or change that tag to the one you pushed.
+6. Run `terraform apply` for the rest: the Cloud Run, IAM and Vertex AI APIs, the service accounts, both services, public access and the GitHub login. The web service starts with Google's `hello` placeholder image until web CI deploys it.
+7. Run `terraform output`. Put `workload_identity_provider` and `deployer_service_account` into the `deploy` job in this repo's `.github/workflows/ci.yml`, and the three `web_*` values into agent-hub-web's deploy workflow.
 
 ## Deploy
 
@@ -134,12 +135,44 @@ gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=
 ```
 
 Only route traffic to a revision that runs as `agent-hub-api@agent-hub-prod-518417.iam.gserviceaccount.com`.
+It must also pin an API key version that is still enabled (`gcloud run revisions describe <revision-name>` lists it); a destroyed version stops new instances from starting.
 
 After an `update-traffic` rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
 
 ```powershell
 gcloud run services update-traffic agent-hub-api --to-latest
+```
+
+## API key
+
+The LLM endpoints need `Authorization: Bearer <key>`. The key lives in Secret Manager (`agent-hub-api-key`); Terraform only creates the secret and pins which version the service reads. Each revision keeps the version number it was created with.
+
+**Create or rotate** (the key never appears on screen):
+
+```powershell
+$key = uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+$file = Join-Path $env:TEMP "agent-hub-api-key.txt"
+[IO.File]::WriteAllText($file, $key)   # no trailing line break, unlike a pipe
+gcloud secrets versions add agent-hub-api-key --data-file=$file
+Remove-Item $file
+$key | Set-Clipboard
+Remove-Variable key
+```
+
+Paste it into your password manager and your local `.env`. Then clear the clipboard, including Windows clipboard history (`Win+V`, then **Clear all**).
+
+1. Set the new version number in `infra/main.tf` (`AGENT_HUB_API_KEY`), and apply.
+2. Check the API answers with the new key.
+3. **Disable** the old version (reversible): `gcloud secrets versions disable <old> --secret=agent-hub-api-key`.
+4. After a week without rollbacks to revisions that use it, **destroy** it: `gcloud secrets versions destroy <old> --secret=agent-hub-api-key`. Destroying can't be undone.
+
+**If a key leaks** (pasted somewhere, committed, logged): rotate at once, and destroy the leaked version right away instead of disabling it. Revisions pinned to it can no longer start; roll back by redeploying an image instead (see "Roll back").
+
+Check a stored version without printing it (prints only `True` or `False`):
+
+```powershell
+uv run python -c "import subprocess,re; v=subprocess.run('gcloud secrets versions access <n> --secret=agent-hub-api-key',shell=True,capture_output=True).stdout; print(bool(re.fullmatch(rb'[A-Za-z0-9_-]{32,}',v)))"
 ```
 
 ## Infrastructure (Terraform)
@@ -161,11 +194,12 @@ terraform apply                          # only after reading the plan
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. |
 | `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
-| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. Its only role is `agentHubLlmCaller` (`infra/vertex.tf`): one permission, `aiplatform.endpoints.predict`, enough to call Gemini and nothing else. Grant more one permission at a time, when a call fails with 403. |
+| `agent-hub-api` service account | The service runs as its own identity, not the project's default account. It has two permissions: `agentHubLlmCaller` (`infra/vertex.tf`, only `aiplatform.endpoints.predict`, enough to call Gemini) and reading the `agent-hub-api-key` secret (`infra/secrets.tf`). Grant more one permission at a time, when a call fails with 403. |
 | `AGENT_HUB_CORS_ORIGINS` | Both URLs of the web service, as a JSON list (`jsonencode`), so browsers on the web app can read API responses. Terraform reads the URLs from the service; nothing is typed by hand. |
 | Workload Identity Federation (`github` pool) | CI logs in to Google without a key. The pool has one provider per repo (`agent-hub-api`, `agent-hub-web`), and each accepts only tokens from its own repository's `main` branch, checked by repository ID, which stays the same if a repo is renamed. |
 | `github-deployer` service account | What this repo's CI deploys as: push to the `agent-hub` repository, deploy the `agent-hub-api` service, and act as `agent-hub-api` only. No project-wide roles. |
 | `agent-hub-web` service (`infra/web.tf`) | The web app: public, `max_instance_count = 1`, runs as the `agent-hub-web` service account with no roles. Images go to their own `agent-hub-web` repository, so web CI can't overwrite API images. |
 | `github-web-deployer` service account | What agent-hub-web's CI deploys as: push to the `agent-hub-web` repository, deploy the `agent-hub-web` service, and act as `agent-hub-web` only. It can't touch the API. |
+| `AGENT_HUB_API_KEY` from Secret Manager | Callers of the LLM endpoints send it as `Authorization: Bearer <key>`. Terraform creates the secret and pins a version number; the value is added with gcloud, so it never appears in Terraform state. |
 
 Terraform ignores the container image: deploys own it, so `terraform apply` never rolls back to an old image.

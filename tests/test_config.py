@@ -129,3 +129,76 @@ def test_global_llm_location_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
 
     with pytest.raises(ValidationError, match="llm_location"):
         get_settings()
+
+
+def test_api_key_is_optional_and_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = "super-secret-value-" + "x" * 20
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_API_KEY", key)
+
+    settings = get_settings()
+
+    assert settings.api_key is not None
+    assert settings.api_key.get_secret_value() == key
+    assert key not in repr(settings)
+
+
+def test_api_key_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
+    assert get_settings().api_key is None
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["", "too-short", "a" * 40 + "\n", "a" * 20 + " " + "a" * 20],
+    ids=["empty", "short", "line-break", "space"],
+)
+def test_malformed_api_key_is_rejected_without_showing_it(
+    monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_API_KEY", key)
+
+    with pytest.raises(ValidationError, match="api_key") as raised:
+        get_settings()
+
+    if key:
+        assert key not in str(raised.value)
+
+
+def test_generated_api_key_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_API_KEY", "Ab3_-" * 9)
+
+    assert get_settings().api_key is not None
+
+
+def test_guardrail_limits_have_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
+    settings = get_settings()
+
+    assert settings.max_prompt_chars == 4000
+    assert settings.max_output_tokens == 1024
+    assert settings.rate_limit_per_minute == 20
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AGENT_HUB_MAX_PROMPT_CHARS",
+        "AGENT_HUB_MAX_OUTPUT_TOKENS",
+        "AGENT_HUB_RATE_LIMIT_PER_MINUTE",
+    ],
+)
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_guardrail_limits_must_be_positive(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv(name, value)
+
+    field = name.removeprefix("AGENT_HUB_").lower()
+    with pytest.raises(ValidationError, match=field):
+        get_settings()
