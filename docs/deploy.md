@@ -99,11 +99,12 @@ curl.exe -sI https://agent-hub-api-1042302037361.europe-west1.run.app/health/
 
 ## Access and cost
 
-- **Access:** the service is public (`allUsers` has `run.invoker`, set in `infra/main.tf`). That's fine while it only serves `/health`.
-  Before adding any LLM-backed endpoint, add auth and rate limiting, because every request will cost tokens.
+- **Access:** the service is public at the network level (`allUsers` has `run.invoker`, set in `infra/main.tf`), so anyone can reach `/health`.
+  The LLM endpoint (`POST /chat`) needs the API key and shares one rate limit, because every request costs tokens.
+  FastAPI reads the whole request body before checking the key, so add a request size limit before real users.
 - **Cost:** `max_instance_count = 1` in `infra/main.tf` caps how far traffic can scale the bill. With no traffic, Cloud Run scales to zero.
   A budget alert at $10 a month (50%, 90%, 100%) is set up in Billing.
-    The budget only sends alerts, often hours late; it never stops spending. Gemini calls are limited in code: an API key, one shared rate limit (`AGENT_HUB_RATE_LIMIT_PER_MINUTE`) and, with the first LLM endpoint, a max output token cap.
+    The budget only sends alerts, often hours late; it never stops spending. Gemini calls are limited in code: an API key, one shared rate limit (`AGENT_HUB_RATE_LIMIT_PER_MINUTE`) and a max output token cap per answer (`AGENT_HUB_MAX_OUTPUT_TOKENS`).
 - **Client IP:** `request.client.host` can be faked through `X-Forwarded-For`. Rate-limit per user or API key, not per IP.
 
 ## Useful commands
@@ -193,7 +194,7 @@ terraform apply                          # only after reading the plan
 | `AGENT_HUB_APP_ENV=prod` | `Settings` reads it, so the app knows it runs in production |
 | `FORWARDED_ALLOW_IPS=*` | Uvicorn trusts Cloud Run's proxy headers, so the app sees `https`. Safe for the scheme, but the client IP from `X-Forwarded-For` can be faked (see Access and cost). |
 | `max_instance_count = 1` | Cost safety. With no traffic, Cloud Run scales to zero and costs nothing. It also keeps the in-memory rate limit correct: each instance would count on its own. |
-| `allUsers` as `run.invoker` | Public URL. Fine while there's no private data. Revisit before adding real endpoints. |
+| `allUsers` as `run.invoker` | Public URL, so anyone can reach `/health`. `/chat` needs the API key and shares one rate limit. |
 | `agent-hub-api` service account | The service runs as its own identity, not the project's default account. It has two permissions: `agentHubLlmCaller` (`infra/vertex.tf`, only `aiplatform.endpoints.predict`, enough to call Gemini) and reading the `agent-hub-api-key` secret (`infra/secrets.tf`). Grant more one permission at a time, when a call fails with 403. |
 | `AGENT_HUB_CORS_ORIGINS` | Both URLs of the web service, as a JSON list (`jsonencode`), so browsers on the web app can read API responses. Terraform reads the URLs from the service; nothing is typed by hand. |
 | Workload Identity Federation (`github` pool) | CI logs in to Google without a key. The pool has one provider per repo (`agent-hub-api`, `agent-hub-web`), and each accepts only tokens from its own repository's `main` branch, checked by repository ID, which stays the same if a repo is renamed. |
