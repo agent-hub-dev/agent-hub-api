@@ -1,6 +1,8 @@
+"""The chat endpoint: one prompt in, one answer out."""
+
 import logging
 import time
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, StringConstraints
@@ -49,7 +51,9 @@ class ChatResponse(BaseModel):
     """Response body of `POST /chat`.
 
     Attributes:
-        text: The answer. Empty when the model was cut off (`MAX_TOKENS`) or blocked.
+        text: The answer. It is complete only when `finish_reason` is `STOP`; otherwise
+            it can be partial (for example cut off at `MAX_TOKENS`) or empty. Check
+            `finish_reason`, not whether the text is empty.
         finish_reason: Why the model stopped, for example `STOP` or `MAX_TOKENS`.
         usage: Tokens the answer used.
         model: The model version that answered.
@@ -59,6 +63,46 @@ class ChatResponse(BaseModel):
     finish_reason: str
     usage: ChatUsage
     model: str
+
+
+class ErrorResponse(BaseModel):
+    """Body of every error this endpoint returns itself (all but 422).
+
+    Attributes:
+        detail: A message that is safe to show the user. The real reason is only logged.
+    """
+
+    detail: str
+
+
+# Errors listed in the OpenAPI schema, so generated clients know their shape. FastAPI
+# adds 422 (an invalid body) on its own, with its own list-of-errors shape.
+_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_400_BAD_REQUEST: {
+        "model": ErrorResponse,
+        "description": "The model couldn't process the prompt",
+    },
+    status.HTTP_401_UNAUTHORIZED: {
+        "model": ErrorResponse,
+        "description": "Missing or wrong API key",
+    },
+    status.HTTP_413_CONTENT_TOO_LARGE: {
+        "model": ErrorResponse,
+        "description": "The prompt is longer than `max_prompt_chars`",
+    },
+    status.HTTP_429_TOO_MANY_REQUESTS: {
+        "model": ErrorResponse,
+        "description": "Rate limit reached; see the `Retry-After` header",
+    },
+    status.HTTP_500_INTERNAL_SERVER_ERROR: {
+        "model": ErrorResponse,
+        "description": "The server is set up wrong",
+    },
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
+        "model": ErrorResponse,
+        "description": "The model is busy or unreachable; try again later",
+    },
+}
 
 
 async def get_llm_client(request: Request) -> LlmClient:
@@ -79,7 +123,12 @@ async def get_llm_client(request: Request) -> LlmClient:
     return client
 
 
-@router.post("/chat")
+def _elapsed_ms(started: float) -> int:
+    """Return the milliseconds since `started`, a `time.monotonic()` value."""
+    return int((time.monotonic() - started) * 1000)
+
+
+@router.post("/chat", responses=_ERROR_RESPONSES)
 async def chat(
     body: ChatRequest,
     llm: Annotated[LlmClient, Depends(get_llm_client)],
@@ -96,12 +145,12 @@ async def chat(
         The answer, why the model stopped, token usage and the model version.
 
     Raises:
-        HTTPException: 422 if the prompt is too long or the model rejected it, 503 if
-            the model is unavailable, 500 if the server is set up wrong.
+        HTTPException: 413 if the prompt is too long, 400 if the model rejected it,
+            503 if the model is unavailable, 500 if the server is set up wrong.
     """
     if len(body.prompt) > settings.max_prompt_chars:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"The prompt is longer than {settings.max_prompt_chars} characters",
         )
 
@@ -109,26 +158,27 @@ async def chat(
     try:
         reply = await llm.generate(body.prompt, max_output_tokens=settings.max_output_tokens)
     except LlmUnavailableError as exc:
-        logger.warning("Model unavailable: %s", exc)
+        logger.warning("Model unavailable after %d ms: %s", _elapsed_ms(started), exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The model is busy, try again later",
         ) from exc
     except LlmRequestError as exc:
-        logger.warning("Model rejected the prompt: %s", exc)
+        logger.warning("Model rejected the prompt after %d ms: %s", _elapsed_ms(started), exc)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="The model couldn't process this prompt",
         ) from exc
     except LlmConfigurationError as exc:
         # Our setup is broken, not the request: the reason goes to the log only
-        logger.error("LLM configuration error: %s", exc)
+        logger.error("LLM configuration error after %d ms: %s", _elapsed_ms(started), exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Server configuration error",
         ) from exc
 
-    # Usage for cost tracking. Never log the prompt: it's the user's private text.
+    # Token usage, from which cost can be worked out (prices change, so it isn't logged).
+    # Never log the prompt: it's the user's private text.
     logger.info(
         "chat model=%s finish=%s input_tokens=%d output_tokens=%d thinking_tokens=%d "
         "duration_ms=%d",
@@ -137,7 +187,7 @@ async def chat(
         reply.usage.input_tokens,
         reply.usage.output_tokens,
         reply.usage.thinking_tokens,
-        (time.monotonic() - started) * 1000,
+        _elapsed_ms(started),
     )
 
     return ChatResponse(

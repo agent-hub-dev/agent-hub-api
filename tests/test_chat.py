@@ -38,7 +38,8 @@ class FakeLlmClient:
         )
 
 
-def make_client(monkeypatch: pytest.MonkeyPatch, llm: FakeLlmClient) -> TestClient:
+def make_client(monkeypatch: pytest.MonkeyPatch, llm: LlmClient) -> TestClient:
+    """Build the app with test settings and the given LLM client instead of Gemini."""
     monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
     monkeypatch.setenv("AGENT_HUB_API_KEY", API_KEY)
     monkeypatch.setenv("AGENT_HUB_MAX_PROMPT_CHARS", "50")
@@ -46,12 +47,6 @@ def make_client(monkeypatch: pytest.MonkeyPatch, llm: FakeLlmClient) -> TestClie
     app = create_app()
     app.state.llm_client = llm
     return TestClient(app)
-
-
-def test_fake_matches_the_llm_protocol() -> None:
-    client: LlmClient = FakeLlmClient()
-
-    assert client is not None
 
 
 def test_answers_with_text_usage_and_model(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,8 +82,8 @@ def test_needs_the_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     assert llm.calls == []
 
 
-@pytest.mark.parametrize("prompt", ["", "   ", "x" * 51], ids=["empty", "blank", "too-long"])
-def test_rejects_bad_prompts_without_calling_the_model(
+@pytest.mark.parametrize("prompt", ["", "   "], ids=["empty", "blank"])
+def test_rejects_empty_prompts_without_calling_the_model(
     monkeypatch: pytest.MonkeyPatch, prompt: str
 ) -> None:
     llm = FakeLlmClient()
@@ -100,11 +95,24 @@ def test_rejects_bad_prompts_without_calling_the_model(
     assert llm.calls == []
 
 
+def test_rejects_a_too_long_prompt_without_calling_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    llm = FakeLlmClient()
+    client = make_client(monkeypatch, llm)
+
+    response = client.post("/chat", json={"prompt": "x" * 51}, headers=AUTH)
+
+    assert response.status_code == 413
+    assert response.json() == {"detail": "The prompt is longer than 50 characters"}
+    assert llm.calls == []
+
+
 @pytest.mark.parametrize(
     ("error", "status", "detail"),
     [
         (LlmUnavailableError("busy"), 503, "The model is busy, try again later"),
-        (LlmRequestError("blocked: SAFETY"), 422, "The model couldn't process this prompt"),
+        (LlmRequestError("blocked: SAFETY"), 400, "The model couldn't process this prompt"),
         (LlmConfigurationError("403 billing"), 500, "Server configuration error"),
     ],
     ids=["unavailable", "rejected", "misconfigured"],
@@ -123,7 +131,16 @@ def test_maps_llm_errors_to_http_errors(
     assert response.status_code == status
     assert response.json() == {"detail": detail}
     assert str(error) in caplog.text
+    assert " ms: " in caplog.text  # failed calls log their duration
     assert "Secret plans" not in caplog.text
+
+
+def test_openapi_lists_every_error_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, FakeLlmClient())
+
+    responses = client.get("/openapi.json").json()["paths"]["/chat"]["post"]["responses"]
+
+    assert set(responses) == {"200", "400", "401", "413", "422", "429", "500", "503"}
 
 
 def test_logs_usage_but_never_the_prompt(

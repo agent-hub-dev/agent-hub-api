@@ -21,9 +21,12 @@ def create_app() -> FastAPI:
     """
     settings = get_settings()
 
-    # Log lines go to stderr, where Cloud Run collects them. Does nothing if logging is
-    # already set up (for example by pytest).
-    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    # Log lines go to stderr, where Cloud Run collects them. Libraries (httpx2, google_genai)
+    # only log warnings; our own code follows `log_level`, so DEBUG never turns on library
+    # debug logs. basicConfig does nothing if logging is already set up (for example by
+    # pytest), but the agent_hub level is always applied.
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("agent_hub").setLevel(settings.log_level)
 
     app = FastAPI(title=settings.app_name, version=APP_VERSION)
 
