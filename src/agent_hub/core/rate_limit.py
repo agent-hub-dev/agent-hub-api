@@ -4,12 +4,11 @@ import math
 import time
 from collections import deque
 from collections.abc import Callable
-from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 
-from agent_hub.core.config import get_settings
+from agent_hub.core.auth import require_api_key
 
 # With one shared API key, every caller shares one limit
 _SHARED_KEY = "api-key"
@@ -19,8 +18,10 @@ class RateLimiter:
     """Allows at most `limit` requests per key in any `window_seconds` (a sliding window).
 
     Counts are kept in memory, so they reset when the instance restarts (scale to zero,
-    a new revision). Not safe across threads: use it only from async code, where nothing
-    can run between the check and the update because there's no `await` between them.
+    a new revision), and each instance counts on its own: the limit is only correct while
+    Cloud Run runs one instance (`max_instance_count = 1` in `infra/main.tf`). Not safe
+    across threads: use it only from async code, where nothing can run between the check
+    and the update because there's no `await` between them.
     """
 
     def __init__(
@@ -60,23 +61,41 @@ class RateLimiter:
         return None
 
 
-@lru_cache
-def get_rate_limiter() -> RateLimiter:
-    """Return the limiter shared by all requests, created once from the settings."""
-    return RateLimiter(limit=get_settings().rate_limit_per_minute)
+async def get_rate_limiter(request: Request) -> RateLimiter:
+    """Return the limiter that `create_app` stored on the app.
+
+    It's created once at startup instead of on the first request, so parallel first
+    requests can't each create their own.
+
+    Args:
+        request: The current request, to reach the app.
+
+    Returns:
+        The app's shared limiter.
+
+    Raises:
+        RuntimeError: If the app has no limiter, because it wasn't built by `create_app`.
+    """
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    if not isinstance(limiter, RateLimiter):
+        raise RuntimeError("app.state.rate_limiter is not set: build the app with create_app")
+    return limiter
 
 
 async def require_within_rate_limit(
+    _authorized: Annotated[None, Depends(require_api_key)],
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
 ) -> None:
-    """Refuse the request with 429 when the shared limit is used up.
+    """Check the API key, then refuse the request with 429 when the limit is used up.
 
-    Must be `async def`: FastAPI runs plain `def` dependencies in a thread pool, and the
-    limiter isn't thread-safe. Put it after `require_api_key`, so requests without the
-    key can't use up the limit.
+    Depends on `require_api_key`, so requests without the key are rejected before they
+    can use up the shared limit, whatever order a route lists its dependencies in. Must
+    be `async def`: FastAPI runs plain `def` dependencies in a thread pool, and the
+    limiter isn't thread-safe.
 
     Raises:
-        HTTPException: 429 with `Retry-After` in whole seconds.
+        HTTPException: 401 or 500 from `require_api_key`, or 429 with `Retry-After` in
+            whole seconds.
     """
     retry_after = limiter.try_acquire(_SHARED_KEY)
     if retry_after is not None:

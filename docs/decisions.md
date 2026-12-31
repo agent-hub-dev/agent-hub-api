@@ -88,3 +88,7 @@ Considered: the Gemini Developer API with an API key; rejected because it brings
 ## 2026-12-31: The Google Cloud project has a default
 `gcp_project` defaults to `agent-hub-prod-518417`, unlike `app_env`, which is required. There is only one project, so local runs and Cloud Run would set the same value anyway. The accepted risk: Gemini calls from a local run are billed to the production project. That's fine while I'm the only developer and calls cost fractions of a cent.
 Considered: making it required like `app_env`; rejected for now because every container start in CI and Terraform would need it with no benefit. Revisit when a second project (for example staging) or a second developer exists.
+
+## 2026-12-31: In-memory rate limit
+The LLM endpoints share one sliding-window limit, kept in the API's memory and created once in `create_app`. It runs after the API key check, so requests without the key can't use it up. Counts reset when the instance restarts, and the limit is only correct with one instance (`max_instance_count = 1`). That's acceptable as one layer among several: only the key holder gets this far, each request has a token cap, and the durable daily token limit (2.6) and Vertex AI quotas sit behind it.
+Considered: Redis (Memorystore) or a database; rejected for now because they cost money and add an `await` between the check and the update, which then needs an atomic operation. Revisit with more than one instance or more than one user.
