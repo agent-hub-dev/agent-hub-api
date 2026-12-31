@@ -135,7 +135,7 @@ gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=
 ```
 
 Only route traffic to a revision that runs as `agent-hub-api@agent-hub-prod-518417.iam.gserviceaccount.com`.
-It must also pin an API key version that is still enabled (`gcloud run revisions describe <revision-name>` lists it); a destroyed version stops new instances from starting.
+It must also pin an API key version that still works (`gcloud run revisions describe <revision-name>` lists it). If that version is only disabled, enable it first: `gcloud secrets versions enable <n> --secret=agent-hub-api-key`. If it was destroyed, that revision can't start new instances; roll back by redeploying an image instead.
 
 After an `update-traffic` rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
