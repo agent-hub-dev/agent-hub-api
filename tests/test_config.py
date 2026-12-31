@@ -199,5 +199,6 @@ def test_guardrail_limits_must_be_positive(
     monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
     monkeypatch.setenv(name, value)
 
-    with pytest.raises(ValidationError):
+    field = name.removeprefix("AGENT_HUB_").lower()
+    with pytest.raises(ValidationError, match=field):
         get_settings()

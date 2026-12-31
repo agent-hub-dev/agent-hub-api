@@ -135,6 +135,7 @@ gcloud run services update-traffic agent-hub-api --to-revisions <revision-name>=
 ```
 
 Only route traffic to a revision that runs as `agent-hub-api@agent-hub-prod-518417.iam.gserviceaccount.com`.
+It must also pin an API key version that is still enabled (`gcloud run revisions describe <revision-name>` lists it); a destroyed version stops new instances from starting.
 
 After an `update-traffic` rollback, traffic stays pinned to that revision, and new deploys get no traffic.
 When the fix is deployed, send traffic back to the latest revision:
@@ -142,9 +143,10 @@ When the fix is deployed, send traffic back to the latest revision:
 ```powershell
 gcloud run services update-traffic agent-hub-api --to-latest
 ```
+
 ## API key
 
-The LLM endpoints need `Authorization: Bearer <key>`. The key lives in Secret Manager (`agent-hub-api-key`); Terraform only creates the secret and pins which version the service reads.
+The LLM endpoints need `Authorization: Bearer <key>`. The key lives in Secret Manager (`agent-hub-api-key`); Terraform only creates the secret and pins which version the service reads. Each revision keeps the version number it was created with.
 
 **Create or rotate** (the key never appears on screen):
 
@@ -158,13 +160,20 @@ $key | Set-Clipboard
 Remove-Variable key
 ```
 
-Paste it into your password manager and your local `.env`, then:
+Paste it into your password manager and your local `.env`. Then clear the clipboard, including Windows clipboard history (`Win+V`, then **Clear all**).
 
 1. Set the new version number in `infra/main.tf` (`AGENT_HUB_API_KEY`), and apply.
 2. Check the API answers with the new key.
-3. Destroy the old version: `gcloud secrets versions destroy <old> --secret=agent-hub-api-key`.
+3. **Disable** the old version (reversible): `gcloud secrets versions disable <old> --secret=agent-hub-api-key`.
+4. After a week without rollbacks to revisions that use it, **destroy** it: `gcloud secrets versions destroy <old> --secret=agent-hub-api-key`. Destroying can't be undone.
 
-If a key leaks (pasted somewhere, committed, logged), rotate at once.
+**If a key leaks** (pasted somewhere, committed, logged): rotate at once, and destroy the leaked version right away instead of disabling it. Revisions pinned to it can no longer start; roll back by redeploying an image instead (see "Roll back").
+
+Check a stored version without printing it (prints only `True` or `False`):
+
+```powershell
+uv run python -c "import subprocess,re; v=subprocess.run('gcloud secrets versions access <n> --secret=agent-hub-api-key',shell=True,capture_output=True).stdout; print(bool(re.fullmatch(rb'[A-Za-z0-9_-]{32,}',v)))"
+```
 
 ## Infrastructure (Terraform)
 
