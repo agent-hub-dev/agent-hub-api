@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type AppEnv = Literal["local", "dev", "prod"]
@@ -56,6 +56,12 @@ class Settings(BaseSettings):
             endpoint, so requests stay in the EU; `global` would let Google pick any region.
         llm_model: Gemini model to call. A lite model by default: the cheapest family,
             good enough while learning. Change it with `AGENT_HUB_LLM_MODEL`.
+        api_key: Key that callers must send as `Authorization: Bearer <key>` to use the
+            LLM endpoints. From Secret Manager on Cloud Run, from `.env` locally. Without
+            it, those endpoints refuse every request.
+        max_prompt_chars: Longest prompt the LLM endpoints accept.
+        max_output_tokens: Token limit for each answer, thinking included.
+        rate_limit_per_minute: LLM requests one caller may make per minute.
     """
 
     model_config = SettingsConfigDict(
@@ -72,6 +78,10 @@ class Settings(BaseSettings):
     gcp_project: str = "agent-hub-prod-518417"
     llm_location: Literal["eu"] = "eu"
     llm_model: str = "gemini-3.5-flash-lite"
+    api_key: SecretStr | None = None
+    max_prompt_chars: int = 4000
+    max_output_tokens: int = 1024
+    rate_limit_per_minute: int = 20
 
     @field_validator("cors_origins")
     @classmethod

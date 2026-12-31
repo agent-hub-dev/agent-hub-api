@@ -67,6 +67,16 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "AGENT_HUB_CORS_ORIGINS"
         value = jsonencode(google_cloud_run_v2_service.web.urls)
       }
+      env {
+        # Read from Secret Manager when a revision starts; the value is never in Terraform
+        name = "AGENT_HUB_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.api_key.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 

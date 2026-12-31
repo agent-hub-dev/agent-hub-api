@@ -129,3 +129,20 @@ def test_global_llm_location_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
 
     with pytest.raises(ValidationError, match="llm_location"):
         get_settings()
+
+
+def test_api_key_is_optional_and_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+    monkeypatch.setenv("AGENT_HUB_API_KEY", "super-secret-value")
+
+    settings = get_settings()
+
+    assert settings.api_key is not None
+    assert settings.api_key.get_secret_value() == "super-secret-value"
+    assert "super-secret-value" not in repr(settings)
+
+
+def test_api_key_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_HUB_APP_ENV", "local")
+
+    assert get_settings().api_key is None
