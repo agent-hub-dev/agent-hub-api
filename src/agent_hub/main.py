@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from agent_hub.core.config import get_settings
 from agent_hub.core.health import router as health_router
+from agent_hub.core.rate_limit import RateLimiter
 from agent_hub.core.version import APP_VERSION
 
 
@@ -16,6 +17,9 @@ def create_app() -> FastAPI:
     """
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version=APP_VERSION)
+
+    # One limiter for the whole app, created before the first request arrives
+    app.state.rate_limiter = RateLimiter(limit=settings.rate_limit_per_minute)
 
     # The web app runs on its own domain. CORS lets browsers on the listed origins read API
     # responses, with cookies. It is not access control: requests from other origins still

@@ -51,6 +51,8 @@ resource "google_cloud_run_v2_service" "api" {
     service_account = google_service_account.api_runtime.email
 
     scaling {
+      # Caps the cost, and keeps the in-memory rate limit correct: each instance would
+      # count on its own (src/agent_hub/core/rate_limit.py)
       max_instance_count = 1
     }
 
