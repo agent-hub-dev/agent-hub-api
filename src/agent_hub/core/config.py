@@ -53,7 +53,7 @@ class Settings(BaseSettings):
         app_name: Name of the application, used in logs and responses.
         app_env: Environment the application runs in.
         log_level: Minimum level of log messages to output.
-        cors_origins: Browser origins allowed to read API responses with credentials, such as
+        cors_origins: Browser origins allowed to call the API and read its responses, such as
             `https://app.example.com`. Set as a JSON list, for example
             `AGENT_HUB_CORS_ORIGINS=["https://app.example.com"]`. Empty turns CORS off.
         gcp_project: Google Cloud project that runs and pays for the Gemini calls.

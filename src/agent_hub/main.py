@@ -36,16 +36,21 @@ def create_app() -> FastAPI:
     app.state.llm_client = GeminiClient.from_settings(settings)
 
     # The web app runs on its own domain. CORS lets browsers on the listed origins read API
-    # responses, with cookies. It is not access control: requests from other origins still
-    # reach the endpoints. Once there is a login, state-changing endpoints need their own
-    # CSRF protection (SameSite cookies plus an Origin check). No origins, no CORS headers.
+    # responses. It is not access control: requests from other origins still reach the
+    # endpoints, which is why the LLM endpoints need the API key. The web app sends that
+    # key in the Authorization header (see docs/decisions.md), so that header is allowed.
+    # No credentials: in CORS they mean what the browser attaches by itself (cookies),
+    # and there are none; a header the web app sets in fetch doesn't count. For the same
+    # reason there's no CSRF risk today. If cookies ever appear, turn credentials on and
+    # add CSRF protection (SameSite cookies plus an Origin check). Retry-After is exposed
+    # so the chat box can say how long to wait after a 429. No origins, no CORS headers.
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origins,
-            allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Content-Type"],
+            allow_headers=["Content-Type", "Authorization"],
+            expose_headers=["Retry-After"],
             max_age=600,
         )
 

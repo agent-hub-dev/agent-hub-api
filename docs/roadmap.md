@@ -74,9 +74,9 @@ Web PRs can't change this repo, so web rows are ticked here once they're merged.
 | W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [x] |
 | W1.3 Deploy from CI | web | `chore/deploy-workflow` | [x] |
 | W1.4 First releases: API `v0.3.0`, then web `v0.1.0` (scheduled drift runs compare `main`) | both | `chore/release-prep-0.1.0`, release PRs | [x] |
-| W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |
+| W1.5 Custom domains (`agent.kyzed.com`, `agent-api.kyzed.com`) as Cloud Run domain mappings in Terraform, without the extra proxy; the web domain added to the API's CORS | both | `chore/custom-domain` | [ ] |
 
-**Deferred:** a Content Security Policy for the web app. Its `connect-src` must name the API's URL, so the header is built per deploy.
+**Planned with the chat box (2.5):** a Content Security Policy for the web app. Its `connect-src` must name the API's URL, so the header is built per deploy. It matters more once the page holds the API key.
 
 ## Phase 2: First LLM call
 
@@ -88,3 +88,4 @@ Web PRs can't change this repo, so web rows are ticked here once they're merged.
 | 2.4 First endpoint `POST /chat`, with token usage logging (cost is worked out from tokens, since prices change) | `feat/chat-endpoint` | [x] |
 | 2.5 Streaming (Server-Sent Events) and a chat box in the web app | `feat/chat-streaming` | [ ] |
 | 2.6 Cost control: daily token limit, Vertex quotas, model choice | `feat/cost-control` | [ ] |
+| 2.7 Google sign-in in the web app replaces the pasted API key (ID tokens checked by the API, email allow-list) | `feat/google-sign-in` | [ ] |

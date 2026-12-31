@@ -21,7 +21,8 @@ def test_allowed_origin_gets_cors_headers(monkeypatch: pytest.MonkeyPatch) -> No
     response = client.get("/health", headers={"Origin": WEB_ORIGIN})
 
     assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
-    assert response.headers["access-control-allow-credentials"] == "true"
+    # No cookies are used, so the browser is never told to send or accept credentials
+    assert "access-control-allow-credentials" not in response.headers
 
 
 def test_preflight_from_allowed_origin_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,3 +67,29 @@ def test_preflight_for_json_post_succeeds(monkeypatch: pytest.MonkeyPatch) -> No
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
     assert "POST" in response.headers["access-control-allow-methods"]
+
+
+def test_preflight_with_the_api_key_header_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, f'["{WEB_ORIGIN}"]')
+
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": WEB_ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_the_browser_may_read_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, f'["{WEB_ORIGIN}"]')
+
+    response = client.get("/health", headers={"Origin": WEB_ORIGIN})
+
+    exposed = response.headers["access-control-expose-headers"].lower()
+    assert "retry-after" in exposed
