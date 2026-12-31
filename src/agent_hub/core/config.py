@@ -1,15 +1,20 @@
 """Application settings, loaded from environment variables and a `.env` file."""
 
+import re
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type AppEnv = Literal["local", "dev", "prod"]
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+
+# What `secrets.token_urlsafe(32)` produces: 43 URL-safe characters. At least 32, and no
+# spaces or line breaks (a line break sneaks in easily when piping in PowerShell).
+_API_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,}")
 
 
 def _browser_origin(value: str) -> str | None:
@@ -61,7 +66,8 @@ class Settings(BaseSettings):
             it, those endpoints refuse every request.
         max_prompt_chars: Longest prompt the LLM endpoints accept.
         max_output_tokens: Token limit for each answer, thinking included.
-        rate_limit_per_minute: LLM requests one caller may make per minute.
+        rate_limit_per_minute: LLM requests allowed per minute. With a single shared key,
+            this is a limit for all callers together.
     """
 
     model_config = SettingsConfigDict(
@@ -69,6 +75,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Validation errors must never print the rejected value: it could be the API key
+        hide_input_in_errors=True,
     )
 
     app_name: str = "agent-hub"
@@ -79,9 +87,9 @@ class Settings(BaseSettings):
     llm_location: Literal["eu"] = "eu"
     llm_model: str = "gemini-3.5-flash-lite"
     api_key: SecretStr | None = None
-    max_prompt_chars: int = 4000
-    max_output_tokens: int = 1024
-    rate_limit_per_minute: int = 20
+    max_prompt_chars: int = Field(default=4000, gt=0)
+    max_output_tokens: int = Field(default=1024, gt=0)
+    rate_limit_per_minute: int = Field(default=20, gt=0)
 
     @field_validator("cors_origins")
     @classmethod
@@ -106,6 +114,30 @@ class Settings(BaseSettings):
                 hint = f"; use {expected!r}" if expected else ""
                 raise ValueError(f"{origin!r} is not an origin like https://app.example.com{hint}")
         return origins
+
+    @field_validator("api_key")
+    @classmethod
+    def _check_api_key(cls, key: SecretStr | None) -> SecretStr | None:
+        """Reject keys that are empty, short or contain spaces or line breaks.
+
+        An empty key isn't `None`, so without this check it would look configured.
+
+        Args:
+            key: The configured key, or `None` when it isn't set.
+
+        Returns:
+            The key, unchanged.
+
+        Raises:
+            ValueError: If the key doesn't match `_API_KEY_PATTERN`. The message never
+                includes the key.
+        """
+        if key is not None and not _API_KEY_PATTERN.fullmatch(key.get_secret_value()):
+            raise ValueError(
+                "api_key must be at least 32 URL-safe characters (letters, digits, - and _), "
+                "with no spaces or line breaks"
+            )
+        return key
 
 
 @lru_cache
