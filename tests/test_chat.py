@@ -1,6 +1,7 @@
 """Tests for the chat endpoint, with a fake LLM client."""
 
 import logging
+from collections.abc import AsyncGenerator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,9 @@ from agent_hub.core.llm import (
     LlmConfigurationError,
     LlmReply,
     LlmRequestError,
+    LlmStreamEnd,
+    LlmStreamEvent,
+    LlmTextDelta,
     LlmUnavailableError,
     TokenUsage,
 )
@@ -36,6 +40,13 @@ class FakeLlmClient:
             usage=TokenUsage(input_tokens=7, output_tokens=6, thinking_tokens=12),
             model="fake-model-001",
         )
+
+    async def stream(
+        self, prompt: str, *, max_output_tokens: int
+    ) -> AsyncGenerator[LlmStreamEvent]:
+        reply = await self.generate(prompt, max_output_tokens=max_output_tokens)
+        yield LlmTextDelta(reply.text)
+        yield LlmStreamEnd(finish_reason=reply.finish_reason, usage=reply.usage, model=reply.model)
 
 
 def make_client(monkeypatch: pytest.MonkeyPatch, llm: LlmClient) -> TestClient:
