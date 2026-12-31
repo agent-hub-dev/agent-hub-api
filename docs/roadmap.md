@@ -88,3 +88,5 @@ Web PRs can't change this repo, so web rows are ticked here once they're merged.
 | 2.4 First endpoint `POST /chat`, with token usage logging (cost is worked out from tokens, since prices change) | `feat/chat-endpoint` | [x] |
 | 2.5 Streaming (Server-Sent Events) and a chat box in the web app | `feat/chat-streaming` | [ ] |
 | 2.6 Cost control: daily token limit, Vertex quotas, model choice | `feat/cost-control` | [ ] |
+| 2.7 Custom domains (`agent.kyzed.com`, `agent-api.kyzed.com`) as Cloud Run domain mappings in Terraform, without the extra proxy | `chore/custom-domains` | [ ] |
+| 2.8 Google sign-in in the web app replaces the pasted API key (ID tokens checked by the API, email allow-list) | `feat/google-sign-in` | [ ] |

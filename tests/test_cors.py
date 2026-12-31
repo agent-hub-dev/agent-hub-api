@@ -66,3 +66,20 @@ def test_preflight_for_json_post_succeeds(monkeypatch: pytest.MonkeyPatch) -> No
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
     assert "POST" in response.headers["access-control-allow-methods"]
+
+
+def test_preflight_with_the_api_key_header_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, f'["{WEB_ORIGIN}"]')
+
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": WEB_ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == WEB_ORIGIN
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
