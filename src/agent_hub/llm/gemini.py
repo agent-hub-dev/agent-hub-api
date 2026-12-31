@@ -1,7 +1,7 @@
 """Gemini on Vertex AI, behind the `LlmClient` protocol from `agent_hub.core.llm`."""
 
 import asyncio
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncGenerator, Generator
 from contextlib import contextmanager
 from typing import Self
 
@@ -181,12 +181,14 @@ class GeminiClient:
             model=response.model_version or self._model,
         )
 
-    async def stream(self, prompt: str, *, max_output_tokens: int) -> AsyncIterator[LlmStreamEvent]:
+    async def stream(
+        self, prompt: str, *, max_output_tokens: int
+    ) -> AsyncGenerator[LlmStreamEvent]:
         """Yield Gemini's answer to `prompt` piece by piece.
 
-        Waits at most `deadline_seconds` for the first piece (retries included), then at
-        most as long for each next one. A long answer can take longer in total, but a
-        stalled stream can't hang.
+        Waits at most `deadline_seconds` for the first piece, then at most as long for
+        each next one. A long answer can take longer in total, but a stalled stream
+        can't hang.
 
         Args:
             prompt: The user's text.
@@ -198,48 +200,55 @@ class GeminiClient:
 
         Raises:
             LlmUnavailableError: On rate limits, server errors, timeouts or no connection,
-                or when Gemini stops sending for too long.
+                when Gemini stops sending for too long, or when the stream ends without
+                a finish reason (it may have been cut off).
             LlmRequestError: If Gemini rejected the request or blocked the prompt.
             LlmConfigurationError: If the login, permissions or billing are wrong.
 
             Any of these can come after some pieces were already yielded.
         """
-        # Your code here: see the hints in the step description.
-        # 1. Open the stream
-        try:
-            async with asyncio.timeout(self._deadline_seconds):
-                with _llm_errors():
-                    # Like generate: the SDK's `contents` type includes types pyright can't resolve.
-                    # Awaiting the call returns the stream; the chunks come from iterating it.
-                    chunks = await self._client.aio.models.generate_content_stream(  # pyright: ignore[reportUnknownMemberType]
-                        model=self._model,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(max_output_tokens=max_output_tokens),
-                    )
-        except TimeoutError as exc:
-            raise LlmUnavailableError(
-                f"Gemini didn't answer within {self._deadline_seconds:g} seconds"
-            ) from exc
+        with _llm_errors():
+            # Returns at once: the SDK only sends the request when the first chunk is read.
+            # The SDK's type for `contents` includes optional image types that pyright
+            # can't resolve.
+            chunks = await self._client.aio.models.generate_content_stream(  # pyright: ignore[reportUnknownMemberType]
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    max_output_tokens=max_output_tokens,
+                    # The client's 20-second attempt timeout would also limit each wait
+                    # between chunks, and the shorter limit wins. For streams, the
+                    # per-chunk deadline below is the one that should decide. Trade-off:
+                    # an attempt that gets no answer at all can now use the whole
+                    # deadline, so it isn't retried; quick failures (429, 5xx) still are.
+                    http_options=types.HttpOptions(timeout=int(self._deadline_seconds * 1000)),
+                ),
+            )
 
-        # 2. Only the last chunk carries these; remember the latest value seen
+        # Only the last chunk carries these; keep the latest value seen
         finish_reason: str | None = None
         usage_metadata: types.GenerateContentResponseUsageMetadata | None = None
         model_version: str | None = None
+        started = False
 
-        # 3. Read the chunks, each with its own deadline
         while True:
+            # Each chunk gets a fresh deadline. Nothing is yielded inside the timeout
+            # block, so the reader's time between pieces isn't counted against Gemini.
             try:
                 async with asyncio.timeout(self._deadline_seconds):
                     with _llm_errors():
                         chunk = await anext(chunks)
             except StopAsyncIteration:
-                break  # The stream ended normally
+                break
             except TimeoutError as exc:
-                raise LlmUnavailableError(
-                    f"Gemini stopped sending for {self._deadline_seconds:g} seconds"
-                ) from exc
+                waited = f"{self._deadline_seconds:g} seconds"
+                if started:
+                    message = f"Gemini stopped sending for {waited}"
+                else:
+                    message = f"Gemini didn't answer within {waited}"
+                raise LlmUnavailableError(message) from exc
+            started = True
 
-            # Outside the timeout block: the consumer's time between pieces isn't counted
             block = _block_reason(chunk)
             if block:
                 raise LlmRequestError(f"Gemini returned no answer (block reason: {block})")
@@ -251,9 +260,13 @@ class GeminiClient:
             if chunk.text:
                 yield LlmTextDelta(chunk.text)
 
-        # 4. The last item: why it stopped and what it cost
+        if finish_reason is None:
+            # A stream that ends without saying why may have been cut off. LlmStreamEnd
+            # means "complete", so never send it for an answer that might not be.
+            raise LlmUnavailableError("Gemini ended the stream without a finish reason")
+
         yield LlmStreamEnd(
-            finish_reason=finish_reason or "UNKNOWN",
+            finish_reason=finish_reason,
             usage=_usage(usage_metadata),
             model=model_version or self._model,
         )

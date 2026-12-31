@@ -292,14 +292,11 @@ LAST_CHUNK = make_chunk(finish_reason=types.FinishReason.STOP, usage=True)
 
 
 def make_streaming_client(
-    monkeypatch: pytest.MonkeyPatch,
-    items: list[types.GenerateContentResponse | Exception],
-    *,
-    open_error: Exception | None = None,
+    monkeypatch: pytest.MonkeyPatch, items: list[types.GenerateContentResponse | Exception]
 ) -> tuple[GeminiClient, dict[str, Any]]:
     """A GeminiClient whose SDK stream yields `items` in order (an Exception is raised).
 
-    `open_error` is raised when the stream is opened, before any chunk.
+    Like the real SDK, opening the stream sends nothing: errors come from reading it.
     """
     sdk = make_sdk()
     calls: dict[str, Any] = {}
@@ -310,13 +307,10 @@ def make_streaming_client(
                 raise item
             yield item
 
-    # Like the SDK: awaiting the call returns the iterator
     async def fake_generate_content_stream(
         **kwargs: Any,
     ) -> AsyncIterator[types.GenerateContentResponse]:
         calls.update(kwargs)
-        if open_error is not None:
-            raise open_error
         return chunks()
 
     monkeypatch.setattr(sdk.aio.models, "generate_content_stream", fake_generate_content_stream)
@@ -347,7 +341,7 @@ async def test_stream_yields_text_pieces_then_the_end(monkeypatch: pytest.Monkey
 
 
 @pytest.mark.anyio
-async def test_stream_sends_model_prompt_and_token_limit(
+async def test_stream_sends_model_prompt_token_limit_and_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, calls = make_streaming_client(monkeypatch, [LAST_CHUNK])
@@ -358,24 +352,49 @@ async def test_stream_sends_model_prompt_and_token_limit(
     assert calls["model"] == "gemini-test"
     assert calls["contents"] == "What is an agent?"
     assert calls["config"].max_output_tokens == 256
+    # The SDK's own timeout matches the per-chunk deadline (45 s, in milliseconds)
+    assert calls["config"].http_options.timeout == 45_000
 
 
 @pytest.mark.anyio
-async def test_stream_without_finish_reason_or_usage_still_ends(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client, _ = make_streaming_client(monkeypatch, [make_chunk("Hi")])
+async def test_stream_without_usage_reports_zero_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _ = make_streaming_client(
+        monkeypatch, [make_chunk("Hi", finish_reason=types.FinishReason.STOP)]
+    )
 
     events = await collect(client)
 
     assert events == [
         LlmTextDelta("Hi"),
         LlmStreamEnd(
-            finish_reason="UNKNOWN",
+            finish_reason="STOP",
             usage=TokenUsage(input_tokens=0, output_tokens=0, thinking_tokens=0),
             model="gemini-test-001",
         ),
     ]
+
+
+@pytest.mark.anyio
+async def test_stream_without_finish_reason_is_not_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = make_streaming_client(monkeypatch, [make_chunk("Hi")])
+    events: list[LlmStreamEvent] = []
+
+    with pytest.raises(LlmUnavailableError, match="finish reason"):
+        async for event in client.stream("Hi", max_output_tokens=100):
+            events.append(event)
+
+    # The text arrived, but no LlmStreamEnd: it may have been cut off
+    assert events == [LlmTextDelta("Hi")]
+
+
+@pytest.mark.anyio
+async def test_empty_stream_is_not_complete(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _ = make_streaming_client(monkeypatch, [])
+
+    with pytest.raises(LlmUnavailableError, match="finish reason"):
+        await collect(client)
 
 
 @pytest.mark.anyio
@@ -400,10 +419,10 @@ async def test_stream_blocked_prompt_raises_request_error(
     ],
     ids=["rate-limit", "bad-request", "forbidden"],
 )
-async def test_stream_maps_errors_when_opening(
+async def test_stream_maps_errors_before_the_first_piece(
     monkeypatch: pytest.MonkeyPatch, error: Exception, expected: type[Exception]
 ) -> None:
-    client, _ = make_streaming_client(monkeypatch, [], open_error=error)
+    client, _ = make_streaming_client(monkeypatch, [error])
 
     with pytest.raises(expected) as raised:
         await collect(client)
@@ -451,3 +470,25 @@ async def test_stalled_stream_hits_the_deadline(monkeypatch: pytest.MonkeyPatch)
             events.append(event)
 
     assert events == [LlmTextDelta("An ")]
+
+
+@pytest.mark.anyio
+async def test_stream_that_never_starts_hits_the_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sdk = make_sdk()
+
+    async def silent_chunks() -> AsyncIterator[types.GenerateContentResponse]:
+        await asyncio.sleep(10)
+        yield make_chunk("too late")
+
+    async def fake_generate_content_stream(
+        **kwargs: Any,
+    ) -> AsyncIterator[types.GenerateContentResponse]:
+        return silent_chunks()
+
+    monkeypatch.setattr(sdk.aio.models, "generate_content_stream", fake_generate_content_stream)
+    client = GeminiClient(sdk, model="gemini-test", deadline_seconds=0.05)
+
+    with pytest.raises(LlmUnavailableError, match="didn't answer"):
+        await collect(client)

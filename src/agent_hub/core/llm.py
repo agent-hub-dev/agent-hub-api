@@ -1,6 +1,6 @@
 """What the app needs from a language model. Implemented in `agent_hub.llm`."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -81,7 +81,7 @@ class LlmClient(Protocol):
         """
         ...
 
-    def stream(self, prompt: str, *, max_output_tokens: int) -> AsyncIterator[LlmStreamEvent]:
+    def stream(self, prompt: str, *, max_output_tokens: int) -> AsyncGenerator[LlmStreamEvent]:
         """Yield the model's answer to `prompt` piece by piece.
 
         Args:
@@ -91,6 +91,10 @@ class LlmClient(Protocol):
         Yields:
             An `LlmTextDelta` for each new piece of text, in order, then exactly one
             `LlmStreamEnd` as the last item.
+
+            Callers that may stop early should close it with `contextlib.aclosing`, so the
+            generator stops at once. The underlying network connection may stay open a
+            little longer; cancelling a pending wait for the next piece closes it at once.
 
         Raises:
             LlmUnavailableError: If the model can't be reached, or stops sending.
