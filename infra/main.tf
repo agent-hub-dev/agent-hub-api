@@ -24,7 +24,8 @@ resource "google_artifact_registry_repository" "agent_hub" {
   description   = "agent-hub container images"
 }
 
-# Identity the API runs as. No roles: grant only what it needs, when it needs it.
+# Identity the API runs as. It may call Gemini (infra/vertex.tf) and read its API key
+# (infra/secrets.tf), nothing else. Grant more only when it's needed.
 resource "google_service_account" "api_runtime" {
   depends_on = [google_project_service.iam]
 
@@ -35,7 +36,12 @@ resource "google_service_account" "api_runtime" {
 
 # The API service
 resource "google_cloud_run_v2_service" "api" {
-  depends_on = [google_project_service.run]
+  # The service reads the API key when an instance starts, so it may only change after
+  # its account can read the secret
+  depends_on = [
+    google_project_service.run,
+    google_secret_manager_secret_iam_member.api_runtime_reads_api_key,
+  ]
 
   name     = "agent-hub-api"
   location = var.region
@@ -45,6 +51,8 @@ resource "google_cloud_run_v2_service" "api" {
     service_account = google_service_account.api_runtime.email
 
     scaling {
+      # Caps the cost, and keeps the in-memory rate limit correct: each instance would
+      # count on its own (src/agent_hub/core/rate_limit.py)
       max_instance_count = 1
     }
 
@@ -65,6 +73,19 @@ resource "google_cloud_run_v2_service" "api" {
         # list the API expects. A plain URL would stop the API from starting.
         name  = "AGENT_HUB_CORS_ORIGINS"
         value = jsonencode(google_cloud_run_v2_service.web.urls)
+      }
+      env {
+        # Read from Secret Manager when an instance starts; the value is never in
+        # Terraform. Pinned, so a new version only takes effect through a reviewed change.
+        # To rotate: add a version with gcloud, change the number here, apply, then
+        # destroy the old version (see docs/deploy.md).
+        name = "AGENT_HUB_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.api_key.secret_id
+            version = "2"
+          }
+        }
       }
     }
   }

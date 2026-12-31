@@ -66,10 +66,25 @@ W0.7 is a scheduled web workflow that regenerates `schema.ts` from the deployed 
 
 ## Phase 1: Web steps (first web deploy)
 
+Web PRs can't change this repo, so web rows are ticked here once they're merged.
+
 | Step | Repo | Branch | Done |
 |---|---|---|---|
 | W1.1 CORS | api | `feat/cors` | [x] |
 | W1.2 Hosting infrastructure (Cloud Run, Terraform in `infra/`) | api | `chore/web-infra` | [x] |
-| W1.3 Deploy from CI | web | `chore/deploy-workflow` | [ ] |
-| W1.4 First web release (`v0.1.0`; drift check compares `main`) | web | release | [ ] |
+| W1.3 Deploy from CI | web | `chore/deploy-workflow` | [x] |
+| W1.4 First releases: API `v0.3.0`, then web `v0.1.0` (scheduled drift runs compare `main`) | both | `chore/release-prep-0.1.0`, release PRs | [x] |
 | W1.5 Custom domain (once the brand name is chosen) | both | `chore/custom-domain` | [ ] |
+
+**Deferred:** a Content Security Policy for the web app. Its `connect-src` must name the API's URL, so the header is built per deploy.
+
+## Phase 2: First LLM call
+
+| Step | Branch | Done |
+|---|---|---|
+| 2.1 Vertex AI access (custom role, keyless) | `chore/vertex-ai` | [x] |
+| 2.2 LLM client in `agent_hub/llm/` | `feat/llm-client` | [x] |
+| 2.3 Protect the endpoint: API key, rate limit (the output token cap takes effect with `/chat`) | `feat/llm-guardrails`, `feat/api-key-auth`, `feat/rate-limit` | [x] |
+| 2.4 First endpoint `POST /chat`, with token usage logging (cost is worked out from tokens, since prices change) | `feat/chat-endpoint` | [x] |
+| 2.5 Streaming (Server-Sent Events) and a chat box in the web app | `feat/chat-streaming` | [ ] |
+| 2.6 Cost control: daily token limit, Vertex quotas, model choice | `feat/cost-control` | [ ] |

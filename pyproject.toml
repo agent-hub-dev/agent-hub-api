@@ -1,6 +1,6 @@
 [project]
 name = "agent-hub"
-version = "0.3.0"
+version = "0.4.0"
 description = "Backend for agent-hub, a personal AI agent platform"
 readme = "README.md"
 authors = [
@@ -9,6 +9,8 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.3",
+    "google-genai>=3.12.0",
+    "httpx2>=2.18.1",
     "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -19,7 +21,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "import-linter>=2.18",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
@@ -44,8 +45,9 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
+addopts = ["--import-mode=importlib", "--strict-markers", "-ra", "-m", "not integration"]
 xfail_strict = true
+markers = ["integration: calls real Google Cloud services; run with `uv run pytest -m integration`"]
 
 [tool.importlinter]
 root_package = "agent_hub"

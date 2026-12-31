@@ -1,11 +1,16 @@
 """FastAPI application factory."""
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agent_hub.core.chat import router as chat_router
 from agent_hub.core.config import get_settings
 from agent_hub.core.health import router as health_router
+from agent_hub.core.rate_limit import RateLimiter
 from agent_hub.core.version import APP_VERSION
+from agent_hub.llm.gemini import GeminiClient
 
 
 def create_app() -> FastAPI:
@@ -15,7 +20,20 @@ def create_app() -> FastAPI:
         The configured application.
     """
     settings = get_settings()
+
+    # Log lines go to stderr, where Cloud Run collects them. Libraries (httpx2, google_genai)
+    # only log warnings; our own code follows `log_level`, so DEBUG never turns on library
+    # debug logs. basicConfig does nothing if logging is already set up (for example by
+    # pytest), but the agent_hub level is always applied.
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("agent_hub").setLevel(settings.log_level)
+
     app = FastAPI(title=settings.app_name, version=APP_VERSION)
+
+    # Shared objects, created once before the first request arrives. The LLM client is
+    # wired here so that `core` only knows the LlmClient protocol, never Gemini.
+    app.state.rate_limiter = RateLimiter(limit=settings.rate_limit_per_minute)
+    app.state.llm_client = GeminiClient.from_settings(settings)
 
     # The web app runs on its own domain. CORS lets browsers on the listed origins read API
     # responses, with cookies. It is not access control: requests from other origins still
@@ -32,4 +50,5 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health_router)
+    app.include_router(chat_router)
     return app
