@@ -325,10 +325,6 @@ async def chat_stream(
 
     Yields:
         The events, in order.
-
-    Raises:
-        Exception: Any unexpected error, after a generic `error` event, so that it
-            reaches the server's error log.
     """
     started = time.monotonic()
     # Every known way out sets this. "failed" only stays if something we didn't plan for
@@ -380,12 +376,13 @@ async def chat_stream(
         outcome = "cancelled"
         raise
     except Exception:
-        # A bug on our side. Tell the client it failed, then re-raise so the server's
-        # error log gets the traceback.
+        # A bug on our side. logger.exception writes the traceback to the log, and the
+        # client gets a generic error event. Not re-raised: in FastAPI's SSE setup an
+        # exception ends the stream at once, and the buffered error event would never
+        # reach the browser.
         outcome = "failed"
         logger.exception("chat_stream crashed after %d ms", _elapsed_ms(started))
         yield ServerSentEvent(event="error", data=ErrorResponse(detail=_UNEXPECTED_ERROR_DETAIL))
-        raise
     finally:
         # One line per request, however it ended. Never log the prompt. Never yield here:
         # after a disconnect, nobody is reading anymore.

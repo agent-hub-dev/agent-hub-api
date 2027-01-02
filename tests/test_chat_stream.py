@@ -7,10 +7,9 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import pytest
-from fastapi.sse import ServerSentEvent
 from fastapi.testclient import TestClient
 
-from agent_hub.core.chat import ErrorResponse, chat_stream
+from agent_hub.core.chat import chat_stream
 from agent_hub.core.config import Settings
 from agent_hub.core.llm import (
     LlmClient,
@@ -279,21 +278,22 @@ def test_a_stream_without_an_end_is_an_error_not_complete(
     assert "outcome=complete" not in caplog.text
 
 
-@pytest.mark.anyio
-async def test_an_unexpected_error_sends_a_generic_event_and_is_logged_as_failed(
-    caplog: pytest.LogCaptureFixture,
+def test_an_unexpected_error_sends_a_generic_event_and_is_logged_as_failed(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO, logger="agent_hub.core.chat")
     llm = ScriptedLlmClient([LlmTextDelta("An "), ValueError("bug in our code")])
-    settings = Settings(app_env="local", max_output_tokens=256)
-    events: list[ServerSentEvent] = []
+    client = make_client(monkeypatch, llm)
 
-    with pytest.raises(ValueError, match="bug in our code"):
-        async for event in chat_stream(prompt="Secret plans", llm=llm, settings=settings):
-            events.append(event)
+    # Through the real app: FastAPI's SSE buffer sits between the route and the browser
+    response = client.post("/chat/stream", json={"prompt": "Secret plans"}, headers=AUTH)
 
-    assert [event.event for event in events] == ["delta", "error"]
-    assert events[-1].data == ErrorResponse(detail="Something went wrong, try again later")
+    assert response.status_code == 200
+    assert parse_sse(response.text) == [
+        ("delta", {"text": "An "}),
+        ("error", {"detail": "Something went wrong, try again later"}),
+    ]
+    assert "bug in our code" in caplog.text  # the traceback is in the log
     assert "outcome=failed" in caplog.text  # our bug, not a user who left
     assert "outcome=cancelled" not in caplog.text
     assert "Secret plans" not in caplog.text
