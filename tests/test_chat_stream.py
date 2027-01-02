@@ -7,9 +7,10 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import pytest
+from fastapi.sse import ServerSentEvent
 from fastapi.testclient import TestClient
 
-from agent_hub.core.chat import chat_stream
+from agent_hub.core.chat import ErrorResponse, chat_stream
 from agent_hub.core.config import Settings
 from agent_hub.core.llm import (
     LlmClient,
@@ -246,3 +247,63 @@ async def test_a_disconnect_stops_the_model_call_and_is_logged(
     assert "outcome=cancelled" in caplog.text
     assert "usage=unknown" in caplog.text
     assert "Secret plans" not in caplog.text
+
+
+def test_a_model_error_before_any_text_is_an_error_event(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="agent_hub.core.chat")
+    client = make_client(monkeypatch, ScriptedLlmClient([LlmUnavailableError("busy")]))
+
+    response = client.post("/chat/stream", json={"prompt": "Hi"}, headers=AUTH)
+
+    assert response.status_code == 200
+    assert parse_sse(response.text) == [("error", {"detail": "The model is busy, try again later"})]
+    assert "outcome=error" in caplog.text
+
+
+def test_a_stream_without_an_end_is_an_error_not_complete(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="agent_hub.core.chat")
+    client = make_client(monkeypatch, ScriptedLlmClient([LlmTextDelta("Hi")]))
+
+    response = client.post("/chat/stream", json={"prompt": "Hi"}, headers=AUTH)
+
+    # No LlmStreamEnd: the client gets `error`, never a silent end
+    assert parse_sse(response.text) == [
+        ("delta", {"text": "Hi"}),
+        ("error", {"detail": "The model is busy, try again later"}),
+    ]
+    assert "outcome=error" in caplog.text
+    assert "outcome=complete" not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_an_unexpected_error_sends_a_generic_event_and_is_logged_as_failed(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="agent_hub.core.chat")
+    llm = ScriptedLlmClient([LlmTextDelta("An "), ValueError("bug in our code")])
+    settings = Settings(app_env="local", max_output_tokens=256)
+    events: list[ServerSentEvent] = []
+
+    with pytest.raises(ValueError, match="bug in our code"):
+        async for event in chat_stream(prompt="Secret plans", llm=llm, settings=settings):
+            events.append(event)
+
+    assert [event.event for event in events] == ["delta", "error"]
+    assert events[-1].data == ErrorResponse(detail="Something went wrong, try again later")
+    assert "outcome=failed" in caplog.text  # our bug, not a user who left
+    assert "outcome=cancelled" not in caplog.text
+    assert "Secret plans" not in caplog.text
+    assert llm.closed
+
+
+def test_openapi_lists_the_stream_error_responses(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = make_client(monkeypatch, ScriptedLlmClient([END]))
+
+    operation = client.get("/openapi.json").json()["paths"]["/chat/stream"]["post"]
+
+    # Only errors that can happen before the stream starts; later ones are events
+    assert set(operation["responses"]) == {"200", "401", "413", "422", "429", "500"}

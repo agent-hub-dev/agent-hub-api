@@ -1,5 +1,6 @@
 """The chat endpoints: one prompt in, one answer out, whole or streamed."""
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncGenerator
@@ -95,10 +96,11 @@ class StreamDelta(BaseModel):
 
 
 class StreamDone(BaseModel):
-    """Data of the `done` event, the last event of a complete answer.
+    """Data of the `done` event: the stream ended normally.
 
-    Only `done` means complete: a stream that ends after `error`, or with neither,
-    was interrupted.
+    Whether the answer itself is complete is in `finish_reason`: `STOP` means the model
+    finished, while `MAX_TOKENS` or `SAFETY` mean the text was cut off. A stream that
+    ends with `error`, or with neither event, was interrupted.
 
     Attributes:
         finish_reason: Why the model stopped, for example `STOP` or `MAX_TOKENS`.
@@ -299,6 +301,10 @@ async def chat(
     )
 
 
+# Shown when something fails that we didn't plan for; the details go to the log only
+_UNEXPECTED_ERROR_DETAIL = "Something went wrong, try again later"
+
+
 @router.post("/chat/stream", response_class=EventSourceResponse, responses=_STREAM_ERROR_RESPONSES)
 async def chat_stream(
     prompt: Annotated[str, Depends(get_prompt)],
@@ -307,9 +313,10 @@ async def chat_stream(
 ) -> AsyncGenerator[ServerSentEvent]:
     """Stream the model's answer to one prompt as Server-Sent Events.
 
-    Events: `delta` (`StreamDelta`) for each piece, then `done` (`StreamDone`) if the
-    answer is complete, or `error` (`ErrorResponse`) if the model failed. Only `done`
-    means complete. A closed connection stops the model call.
+    Events: `delta` (`StreamDelta`) for each piece, then exactly one of `done`
+    (`StreamDone`, the stream ended normally) or `error` (`ErrorResponse`). Whether the
+    answer is complete is in `done.finish_reason`. A stream with neither was interrupted.
+    A closed connection stops the model call.
 
     Args:
         prompt: The checked prompt.
@@ -318,11 +325,15 @@ async def chat_stream(
 
     Yields:
         The events, in order.
+
+    Raises:
+        Exception: Any unexpected error, after a generic `error` event, so that it
+            reaches the server's error log.
     """
     started = time.monotonic()
-    # Stays "cancelled" unless the stream completes or fails. A disconnect raises
-    # CancelledError in here, which we must not catch, so only `finally` runs.
-    outcome = "cancelled"
+    # Every known way out sets this. "failed" only stays if something we didn't plan for
+    # happened, so a bug is never counted as a user who left.
+    outcome = "failed"
     sent_chars = 0
     end: LlmStreamEnd | None = None
 
@@ -350,6 +361,10 @@ async def chat_stream(
                                 model=event.model,
                             ),
                         )
+        if end is None:
+            # The protocol promises an LlmStreamEnd. Without one, the answer may be cut off,
+            # so the client gets `error`, never silence, and the log can't say "complete".
+            raise LlmUnavailableError("The model's stream ended without a final item")
         outcome = "complete"
     except LlmError as exc:
         # The status is already 200, so the failure becomes an event. The real reason
@@ -358,6 +373,19 @@ async def chat_stream(
         error = _public_error(exc)
         logger.log(error.log_level, "chat_stream failed after %d ms: %s", _elapsed_ms(started), exc)
         yield ServerSentEvent(event="error", data=ErrorResponse(detail=error.detail))
+    except asyncio.CancelledError, GeneratorExit:
+        # The client went away: CancelledError while we wait for the model, GeneratorExit
+        # when the generator is closed at a `yield`. Record it, then let it continue:
+        # catching a cancel is fine, swallowing it is not.
+        outcome = "cancelled"
+        raise
+    except Exception:
+        # A bug on our side. Tell the client it failed, then re-raise so the server's
+        # error log gets the traceback.
+        outcome = "failed"
+        logger.exception("chat_stream crashed after %d ms", _elapsed_ms(started))
+        yield ServerSentEvent(event="error", data=ErrorResponse(detail=_UNEXPECTED_ERROR_DETAIL))
+        raise
     finally:
         # One line per request, however it ended. Never log the prompt. Never yield here:
         # after a disconnect, nobody is reading anymore.
