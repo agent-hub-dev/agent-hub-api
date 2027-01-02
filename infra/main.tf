@@ -83,7 +83,7 @@ resource "google_cloud_run_v2_service" "api" {
         value_source {
           secret_key_ref {
             secret  = google_secret_manager_secret.api_key.secret_id
-            version = "2"
+            version = "4"
           }
         }
       }
